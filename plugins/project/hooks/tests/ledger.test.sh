@@ -173,6 +173,10 @@ check "memory flags a file without frontmatter" has "$idx" "(untyped: add frontm
 rm -f "$dir/memory/loose.md"; L memory demo >/dev/null
 rm -f "$dir/memory/gotchas.md"; L memory demo >/dev/null
 check "memory re-seeds a missing typed file" [ -f "$dir/memory/gotchas.md" ]
+printf -- '- **D1** · old line layout\n' >"$dec"; L memory demo >/dev/null
+check "memory re-renders an old DECISIONS.md as a table" grep -q '^| ID | Date |' "$dec"
+printf -- '- **D1** · old line layout\n' >"$dec"; L context demo >/dev/null
+check "a lead start re-renders an old DECISIONS.md" grep -q '^| ID | Date |' "$dec"
 
 # --- children, archived, status ---
 L child add demo local_c1 owner/repo T-1 feat/a "" sonnet >/dev/null

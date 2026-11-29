@@ -57,6 +57,11 @@ export const register: Register = on => {
     const now = await $.clock.now()
     const setTab = (tab: LedgerPaneUi['tab']) => () => update($, paneUi, u => ({ ...u, tab, preview: null }))
     const openFile = (title: string, path: string) => async () => {
+      // DECISIONS.md is generated: re-render it first, so the reader never shows a layout an older version wrote.
+      if (path.endsWith('/DECISIONS.md')) {
+        const env = await $.process.hookEnv()
+        await $.process.run(['bash', `${env.CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh`, 'memory', current.slug], { env }).catch(() => undefined)
+      }
       const text = await $.fs.read(path).catch(() => `_Could not read ${path}._`)
       await update($, paneUi, u => ({ ...u, preview: { title, path, text: previewText(text) } }))
     }

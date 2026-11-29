@@ -329,6 +329,8 @@ ledger_context() {
   dir="$(ledger_root)/$slug"
   max=$(ledger_inject_max); share=$(ledger_share); mshare=$(ledger_memory_share)
   ledger=$(cat "$dir/LEDGER.md" 2>/dev/null)
+  # Every lead start re-renders DECISIONS.md, so a file an older version wrote takes the current layout.
+  [ -f "$dir/decisions.jsonl" ] && ledger_render_decisions "$dir" 2>/dev/null
   memory=$(ledger_memory_index "$dir" 2>/dev/null)
   for f in requirements gotchas; do
     [ -s "$dir/memory/$f.md" ] && memory="$memory
@@ -757,6 +759,8 @@ ledger_cli() {
       slug="${1:-$(ledger_slug_for_session "$sid")}"
       ledger_valid_slug "$slug" || { ledger_slug_error "$slug"; return 2; }
       [ -d "$root/$slug" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
+      # Re-render DECISIONS.md too, so a file written by an older version takes the current layout.
+      [ -f "$root/$slug/decisions.jsonl" ] && ledger_render_decisions "$root/$slug"
       ledger_memory_index "$root/$slug"
       ;;
     path)

@@ -26,7 +26,7 @@ describe('ledger pane drawing', () => {
     [`${ROOT}/demo/decisions.jsonl`]: '{"id":"D1","date":"2026-11-16","kind":"","decision":"Use JSONL.","why":"x.","accountable":"lead","supersedes":""}\n',
     [`${ROOT}/demo/purity-guard`]: '',
     [`${ROOT}/demo/memory/gotchas.md`]: '---\nname: gotchas\ndescription: Traps\ntype: gotcha\n---\n\n- The CI cache hides stale builds.\n',
-    [`${ROOT}/demo/MEMORY.md`]: '# Project memory: demo\n\n- [LEDGER.md](LEDGER.md) (state): living state\n- [memory/gotchas.md](memory/gotchas.md) (gotcha): Traps\n',
+    [`${ROOT}/demo/MEMORY.md`]: '# Project memory: demo\n\n- [LEDGER.md](LEDGER.md) (state): living state\n- [DECISIONS.md](DECISIONS.md) (decision): 1 current decisions\n- [memory/gotchas.md](memory/gotchas.md) (gotcha): Traps\n',
   }
 
   async function mount(...[$, on, surface = 'terminal']: [...Parameters<TestBody>, ('terminal' | 'desktop')?]) {
@@ -61,7 +61,7 @@ describe('ledger pane drawing', () => {
     expect(await ui.find({ type: 'Button', text: /Unratified lead calls/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: /Ship Friday\?/ })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: /guard on/ })).toBeTruthy()
-    expect(await ui.find({ type: 'Button', text: /Memory · 2/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', text: /Memory · 3/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[gotchas.md](file:///ledgers/demo/memory/gotchas.md)' })).toBeTruthy()
     await ui.unmount()
   })
@@ -76,7 +76,7 @@ describe('ledger pane drawing', () => {
     expect(await ui.find({ type: 'Markdown', text: /type: gotcha/ })).toBeFalsy()
     await ui.press({ key: 'preview:back' })
     await ui.press({ key: 'group:Memory' })
-    expect(await ui.find({ type: 'Button', text: /▸  Memory · 2/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', text: /▸  Memory · 3/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: /^\| ID \| Decision \| Accountable \| Date \|/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[LEDGER.md](file:///ledgers/demo/LEDGER.md)' })).toBeFalsy()
     await ui.press({ key: 'tab:children' })
@@ -104,6 +104,9 @@ describe('ledger pane drawing', () => {
     await ui.press({ key: 'tab:context' })
     await ui.press({ key: 'ratify:D1' })
     expect(runs).toContainEqual(['bash', '/plugin/hooks/ledger.sh', 'ratify', 'demo', 'D1', '--by', 'Robin'])
+    await ui.press({ key: 'file:DECISIONS.md', link: { href: 'file:///ledgers/demo/DECISIONS.md' } })
+    expect(runs).toContainEqual(['bash', '/plugin/hooks/ledger.sh', 'memory', 'demo'])
+    await ui.press({ key: 'preview:back' })
     await ui.press({ key: 'challenge:D1' })
     expect(prompts[0]).toContain('challenge D1')
     expect(prompts[0]).toContain('Use JSONL.')
