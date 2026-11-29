@@ -94,6 +94,11 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
 - **archive** (lead only). `/project:archive [--dry-run]` archives children whose PRs are all
   merged or closed, skipping running children, children waiting on the user, and children with a
   stacked PR based on their branch.
+- **ask** (typed by the user). `/project:ask <question>` answers a question about the project
+  from the ledger, its memory and reads, in a turn that changes nothing: no edits or writes (the
+  ledger and memory included), no child sessions, no messages to other sessions, no state
+  changes. The guard enforces it for the rest of the turn; see [Guard](#guard). If the answer
+  shows something that should change, the lead names it so you can ask in a normal message.
 - **ledger** (typed by the user). Opens or closes the ledger pane beside the chat. It has two
   tabs, like the Threads and Context panes of Claude Projects, each made of collapsible groups
   with counts. **Children**: Waiting on you, Working, Ready for review and Done (collapsed), then
@@ -149,6 +154,25 @@ It is a guard rail, not a sandbox: writes through other Bash routes (`bash -c`, 
 are not caught, and without `jq` it allows everything. Lookups are not blocked; the standing
 rules send them to `lead-runner` (Haiku, no file-edit tools) to keep the lead's context small.
 `ledger.sh leave`, or deleting `purity-guard`, turns the guard off.
+
+**Ask turns.** A `/project:ask` turn is read-only in any session, bound or not, and in its
+subagents. A `UserPromptSubmit` hook marks the turn when the prompt starts with `/project:ask` or
+`/ask` (the guard also marks it if the skill runs through the Skill tool), and the mark is cleared
+on `Stop`, on the next prompt and on a new session start. The marker is
+`~/.claude/ledgers/.ask/<session id>`. While it is set the guard denies by default and allows only:
+
+- `Read`, `Grep`, `Glob`, `LS`, `NotebookRead`, `WebFetch`, `WebSearch`, `ToolSearch`, `Skill`,
+  and `Agent` without a worktree (its subagents meet the same policy);
+- connector tools whose name has a read word (get, list, read, search, fetch, query, view, …)
+  and no write word (create, update, delete, start, send, merge, …), so `list_sessions` passes and
+  `start_session` does not;
+- Bash commands built only from plain reads (`cat`, `grep`, `rg`, `ls`, `find` without
+  `-delete` or `-exec`, `jq`, `git log|show|diff|status|blame|…`, `gh pr|issue|repo|run view|list|…`,
+  `gh api` as a GET, and `ledger.sh which|decisions|path|config|list|doctor`), with no output
+  redirection except to `/dev/null`. Commands inside `$( )` and backticks are checked too.
+
+Like the purity guard it is a guard rail: a read-only command list cannot see everything a
+program might do, so it refuses anything it does not recognize rather than trying to.
 
 ## Compaction
 
@@ -208,9 +232,16 @@ A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config
 claude plugin test plugins/project
 bash plugins/project/hooks/tests/ledger.test.sh
 bash plugins/project/hooks/tests/lead-guard.test.sh
+bash plugins/project/hooks/tests/ask-mode.test.sh
 ```
 
 ## Changelog
+
+- **2.2.0** — `/project:ask`, a read-only turn.
+  - The new `ask` skill answers a question about the project from the ledger, its memory and
+    reads, and never starts a child, writes code, edits the ledger or changes any state.
+  - The guard enforces it: `ask-mode.sh` marks the turn from the prompt and clears it on `Stop`,
+    and while it is marked `pretooluse-lead-guard.sh` allows only the reads listed under Guard.
 
 - **2.1.0** — The ledger becomes the project's memory, and the pane matches Claude Projects.
   - `MEMORY.md` indexes the ledger the way Claude indexes its own memory, over `LEDGER.md` (state),
