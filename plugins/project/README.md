@@ -61,7 +61,7 @@ Then restart Claude Code. A running session keeps the hooks and mods it started 
 - **Sub-lead.** A lead joined with `--parent <lead session id>`, for multi-phase projects whose
   phases run in parallel. Each sub-lead manages its own phase with a context local to that
   phase, shares the ledger so it stays aware of the whole project, and reports to the primary
-  lead. Its status line shows `SUB` and links to the parent.
+  lead. The row above its prompt shows `SUB`.
 - **Child.** A session that builds one piece and reports back. Listed in `children.tsv`, never
   writes decisions.
 
@@ -115,11 +115,10 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
 
 The plugin's hooks module draws these. Each one shows only in a session bound to a ledger.
 
-- **Role label** (`statusline`). The session's role in its ledger, pinned as the plugin's status
-  line under the prompt on every surface: `LEAD · slug`, `SUB · slug`, or `CHILD · slug · state`.
-- **Ratify row** (`ratify-row`). A row above the prompt that shows only while a lead call is
-  unratified: how many, their IDs, and two buttons. **Ratify all** ratifies each by the name in
-  `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
+- **Band** (`band`, with the review in `ratify-row`). One row above the prompt on every surface.
+  On the left, the ledger and the session's role: `slug | LEAD`, `slug | SUB`, or
+  `slug | CHILD · state`. On the right, only while lead calls are unratified: how many, and two
+  buttons. **✓ All** ratifies each by the name in `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
   with the decision, its recorded reason, its kind, who is accountable, its date and the decision it
   replaces. **Ratify** ratifies it; **Challenge** sends it to the lead, as the pane's ⨉ does, and
   ends the review; an answer typed under Other goes to the lead as your note on that call. The
@@ -267,9 +266,8 @@ bash plugins/project/hooks/tests/ask-mode.test.sh
 ## Changelog
 
 - **2.3.0** — More of the interface carries the project.
-  - The role moves out of the band into the plugin's status line under the prompt
-    (`LEAD · slug`), which the desktop app draws too.
-  - A ratify row above the prompt while lead calls are unratified, with Ratify all and a Review
+  - The band reads `slug | ROLE`, and while lead calls are unratified it adds their count, ✓ All
+    and a Review
     that asks one AskUserQuestion per call. Skipping one (the dialog's Skip button) leaves it
     unratified; a new standing rule says a skip is never consent, and the rules cap is now 4000.
   - Right-click rows in the desktop app record selected text as a decision, gotcha or requirement.

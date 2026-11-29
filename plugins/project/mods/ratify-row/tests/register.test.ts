@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { readAnswer, reviewQuestion, rowSummary } from '../model'
+import { readAnswer, reviewQuestion, unratifiedLabel } from '../model'
 
 const SID = 'sid-1'
 const ROOT = '/ledgers'
@@ -25,10 +25,8 @@ describe('ratify row model', () => {
     expect(readAnswer(' only for EU ')).toEqual({ kind: 'note', text: 'only for EU' })
   })
 
-  test('the summary counts the calls and lists at most four IDs', () => {
-    const many = ['D1', 'D2', 'D3', 'D4', 'D5'].map(id => ({ ...d, id }))
-    expect(rowSummary(many)).toEqual({ title: '5 unratified decisions', ids: 'D1, D2, D3, D4 +1' })
-    expect(rowSummary([d]).title).toBe('1 unratified decision')
+  test('the band counts the calls', () => {
+    expect(unratifiedLabel(2)).toBe('2 unratified')
   })
 })
 
@@ -83,14 +81,18 @@ describe('ratify row', () => {
 
   test('no unratified calls, no row', async ($, on) => {
     const ui = await stage($, on, '{"id":"D1","date":"d","kind":"","decision":"a","why":"b","accountable":"Robin","supersedes":""}\n', [])
+    expect(await ui.find({ type: 'Text', text: 'demo | LEAD' })).toBeTruthy()
     expect(await ui.find({ type: 'Button', text: 'Review' })).toBeFalsy()
+    expect(await ui.find({ type: 'Text', text: /unratified/ })).toBeFalsy()
     await ui.unmount()
   })
 
   test('Ratify all ratifies every unratified call', async ($, on) => {
     const ui = await stage($, on, D('D1') + D('D2'), [])
-    expect(await ui.find({ type: 'Text', text: '2 unratified decisions' })).toBeTruthy()
-    await ui.press({ key: 'ratify-row:all' })
+    expect(await ui.find({ type: 'Text', text: 'demo | LEAD' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: '2 unratified' })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', text: '✓ All' })).toBeTruthy()
+    await ui.press({ key: 'band:ratify-all' })
     expect(runs).toContainEqual(['bash', '/plugin/hooks/ledger.sh', 'ratify', 'demo', 'D1', '--by', 'Robin'])
     expect(runs).toContainEqual(['bash', '/plugin/hooks/ledger.sh', 'ratify', 'demo', 'D2', '--by', 'Robin'])
     await ui.unmount()
@@ -98,7 +100,7 @@ describe('ratify row', () => {
 
   test('Review asks one question per call, offers no Skip option, and a skip sends nothing', async ($, on) => {
     const ui = await stage($, on, D('D1') + D('D2') + D('D3'), ['Ratify', '', 'Ratify'])
-    await ui.press({ key: 'ratify-row:review' })
+    await ui.press({ key: 'band:review' })
     expect(asked.map(q => q.header)).toEqual(['D1', 'D2', 'D3'])
     expect(asked.every(q => !(q as unknown as { options: { label: string }[] }).options.some(o => /skip/i.test(o.label)))).toBe(true)
     expect(prompts).toEqual([])
@@ -109,7 +111,7 @@ describe('ratify row', () => {
 
   test('Challenge hands that call to the lead and ends the review', async ($, on) => {
     const ui = await stage($, on, D('D1') + D('D2'), ['Challenge', 'Ratify'])
-    await ui.press({ key: 'ratify-row:review' })
+    await ui.press({ key: 'band:review' })
     expect(asked).toHaveLength(1)
     expect(prompts[0]).toContain('challenge D1')
     expect(runs.some(r => r[2] === 'ratify')).toBe(false)
@@ -118,7 +120,7 @@ describe('ratify row', () => {
 
   test('a dismissed question leaves that call unratified, sends the lead nothing, and moves on', async ($, on) => {
     const ui = await stage($, on, D('D1') + D('D2'), [])
-    await ui.press({ key: 'ratify-row:review' })
+    await ui.press({ key: 'band:review' })
     expect(asked).toHaveLength(2)
     expect(runs.some(r => r[2] === 'ratify')).toBe(false)
     expect(prompts).toEqual([])

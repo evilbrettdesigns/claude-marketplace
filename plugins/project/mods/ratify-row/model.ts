@@ -3,13 +3,8 @@ import type { LedgerDecision } from '../../types'
 export const RATIFY = 'Ratify'
 export const CHALLENGE = 'Challenge'
 
-// The row's summary: how many calls wait, and their IDs (at most four, then a count).
-export function rowSummary(unratified: readonly LedgerDecision[]): { title: string; ids: string } {
-  const ids = unratified.map(d => d.id)
-  const shown = ids.length > 4 ? `${ids.slice(0, 4).join(', ')} +${ids.length - 4}` : ids.join(', ')
-
-  return { title: `${ids.length} unratified ${ids.length === 1 ? 'decision' : 'decisions'}`, ids: shown }
-}
+// The band's right side while calls wait: how many.
+export const unratifiedLabel = (n: number) => `${n} unratified`
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 

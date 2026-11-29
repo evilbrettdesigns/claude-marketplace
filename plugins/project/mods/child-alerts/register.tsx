@@ -5,7 +5,7 @@ import { alertsFor, snapshot } from './model'
 import type { Snapshot } from './model'
 import type { StatusLine } from '../../types'
 
-// The statusline mod's value (it owns and writes it); read here to know whether this session is the primary lead.
+// The band mod's value (it owns and writes it); read here to know whether this session is the primary lead.
 const line = atom({ plugin: 'project', key: 'statusLine' } as const, null as StatusLine | null, { shape: 'line-2' })
 
 // How often a primary lead looks at children.tsv while it sits idle; a stat, and a read only when it changed.

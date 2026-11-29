@@ -3,8 +3,7 @@ import type { Register } from 'claude-code'
 import { check as checkAlerts, register as childAlerts, start as startAlerts } from './child-alerts/register'
 import { refresh as refreshPane, register as ledgerPane } from './ledger-pane/register'
 import { register as memoryMenu } from './memory-menu/register'
-import { register as ratifyRow } from './ratify-row/register'
-import { refresh as refreshLine } from './statusline/register'
+import { refresh as refreshLine, register as band } from './band/register'
 
 // The engine loads one module per plugin and takes one unmatched hook per event, so the load and turn-end hooks live here
 // and call each mod's refresh; each mod registers the rest of its own hooks.
@@ -33,7 +32,7 @@ export const register: Register = (on, options) => {
   })
 
   ledgerPane(on, options)
-  ratifyRow(on, options)
+  band(on, options)
   memoryMenu(on, options)
   childAlerts(on, options)
 }
