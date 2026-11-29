@@ -31,7 +31,7 @@ MIT-licensed Claude Code plugin marketplace. Everything committed here is publis
 ## Nothing private, nothing borrowed
 
 - No personal emails, home paths (`/Users/...`), machine usernames, internal hostnames
-  or account IDs. Use `Evil Brett Designs` or `gtibrett` for authorship fields.
+  or account IDs. Use `gtibrett` for authorship fields.
 - No references to any employer, client or their products, code, names or features. This
   repo contains only work that is free to release under MIT.
 - No secrets, ever. Plugins must read credentials from environment variables and must

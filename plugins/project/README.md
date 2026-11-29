@@ -44,14 +44,14 @@ goes through that target's connector (Notion for `notion`), only when you config
 ## Install and update
 
 ```bash
-claude plugin install project@evilbrettdesigns
+claude plugin install project@gtibrett
 ```
 
 To update, refresh the marketplace first; without it the update finds nothing new.
 
 ```bash
-claude plugin marketplace update evilbrettdesigns
-claude plugin update project@evilbrettdesigns
+claude plugin marketplace update gtibrett
+claude plugin update project@gtibrett
 ```
 
 Then restart Claude Code. A running session keeps the hooks and mods it started with.
@@ -184,7 +184,7 @@ value to `publishTarget`'s options. `ledger-publisher` picks it up by name.
 
 ## Options
 
-Set under the `project@evilbrettdesigns` key in plugin options:
+Set under the `project@gtibrett` key in plugin options:
 
 | Option | Default | What it does |
 |---|---|---|
@@ -228,7 +228,7 @@ bash plugins/project/hooks/tests/lead-guard.test.sh
     the child that opened it.
   - `children.tsv` gains a title column; `ledger.sh child state` sets running, waiting, review or
     done.
-- **2.0.0** — First release in the `evilbrettdesigns` marketplace, slimmed and self-contained.
+- **2.0.0** — First release in the `gtibrett` marketplace, slimmed and self-contained.
   - Decisions are stored in `decisions.jsonl`; `DECISIONS.md` is generated from it. `decide --id
     --date` imports decisions from an older log, so a 1.x ledger is brought over by having the
     lead re-record its `DECISIONS.md` rows (`doctor` flags a ledger that needs it).

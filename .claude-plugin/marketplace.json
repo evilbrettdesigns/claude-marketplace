@@ -1,11 +1,11 @@
 {
   "$schema": "https://www.schemastore.org/claude-code-marketplace.json",
-  "name": "evilbrettdesigns",
+  "name": "gtibrett",
   "owner": {
-    "name": "Evil Brett Designs"
+    "name": "gtibrett"
   },
   "metadata": {
-    "description": "Open source Claude Code plugins from Evil Brett Designs.",
+    "description": "Open source Claude Code plugins from gtibrett.",
     "version": "1.0.0",
     "pluginRoot": "./plugins"
   },
