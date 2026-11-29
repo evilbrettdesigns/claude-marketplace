@@ -115,7 +115,15 @@ describe('statusline', () => {
     })
   }
 
-  test('a cell with no room for the role draws nothing', async ($, on) => {
+  test('the desktop draws the cell even when it reports no spare columns', async ($, on) => {
+    stage(on, { ...LEAD_FILES }, 'local_l')
+    await $.session.start({ cwd: '/w' } as never)
+    const cell = await $.ui.mount({ plugin: 'project', component: 'BesidePrompt', surface: 'desktop', props: { maxColumns: 0, floatRows: 0, floatColumns: 0, isWorking: false, view: {} } } as never)
+    expect(await cell.find({ type: 'Text', text: 'LEAD' })).toBeTruthy()
+    await cell.unmount()
+  })
+
+  test('a terminal cell with no room for the role draws nothing', async ($, on) => {
     stage(on, { ...LEAD_FILES }, 'local_l')
     await $.session.start({ cwd: '/w' } as never)
     const cell = await $.ui.mount({ plugin: 'project', component: 'BesidePrompt', surface: 'terminal', props: { maxColumns: 2, floatRows: 0, floatColumns: 0, isWorking: false, view: {} } } as never)

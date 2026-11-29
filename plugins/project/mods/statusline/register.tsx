@@ -29,7 +29,11 @@ export const register: Register = (on, options) => {
       const current = await read($, line)
       if (!current) return next(e)
       const name = roleName(current)
-      if (e.props.maxColumns < name.length) return next(e)
+      $.ui.log(`project: BesidePrompt on ${e.surface}, maxColumns ${e.props.maxColumns}, drawing ${name}`, { to: 'debug' })
+      // The terminal gives the cell columns taken from the prompt, so it skips the cell when they run short.
+      // The desktop draws it in the gutter beside the message box, which takes nothing from the prompt and
+      // reports no spare columns, so there the cell always draws.
+      if (e.surface === 'terminal' && e.props.maxColumns < name.length) return next(e)
       const { Text } = $.ui.resolve(e)
 
       return <Text bold dimColor>{name}</Text>
