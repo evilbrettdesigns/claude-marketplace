@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { PREVIEW_MAX, numberedList, age, challengePrompt, childLabel, decisionsTable, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
+import { PREVIEW_MAX, questionMarkdown, age, challengePrompt, childLabel, decisionsTable, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
 
 const row = (id: string, accountable: string, extra: Record<string, string> = {}) =>
   JSON.stringify({ id, date: '2026-11-16', kind: '', decision: `${id}.`, why: 'x.', accountable, consulted: '', from: '', supersedes: '', ...extra })
@@ -96,7 +96,10 @@ describe('ledger pane model', () => {
     expect(p).toContain('Do not ratify or supersede it')
   })
 
-  test('open questions are numbered in table order', () => {
-    expect(numberedList(['Ship Friday?', 'Which DB?'])).toBe('1. Ship Friday?\n2. Which DB?')
+  test('an open question shows its stable ID in bold', () => {
+    expect(questionMarkdown('Q3 Ship Friday?')).toBe('**Q3** Ship Friday?')
+    expect(questionMarkdown('Q12: Which DB?')).toBe('**Q12** Which DB?')
+    expect(questionMarkdown('Not labeled yet')).toBe('Not labeled yet')
+    expect(questionMarkdown('Quarterly review?')).toBe('Quarterly review?')
   })
 })

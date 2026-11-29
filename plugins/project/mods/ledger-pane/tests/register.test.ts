@@ -21,7 +21,7 @@ describe('ledger pane drawing', () => {
   const ROOT = '/ledgers'
   const files: Record<string, string> = {
     [`${ROOT}/demo/leads`]: `${SID}\tlocal_l\tlead\tdemo\n`,
-    [`${ROOT}/demo/LEDGER.md`]: '# Ledger\n\n## Open questions\n\n| Question | Ask whom |\n|---|---|\n| Ship Friday? | Robin |\n',
+    [`${ROOT}/demo/LEDGER.md`]: '# Ledger\n\n## Open questions\n\n| Question | Ask whom |\n|---|---|\n| Q1 Ship Friday? | Robin |\n',
     [`${ROOT}/demo/children.tsv`]: '# session\trepo\tticket\tbranch\tpr\tmodel\tstate\ttitle\nlocal_a\to/r\tT-1\tb\t\tsonnet\twaiting\tBuild the importer\nlocal_b\to/r\tT-2\tb\t\thaiku\tdone\tWrite docs\n',
     [`${ROOT}/demo/decisions.jsonl`]: '{"id":"D1","date":"2026-11-16","kind":"","decision":"Use JSONL.","why":"x.","accountable":"lead","supersedes":""}\n',
     [`${ROOT}/demo/purity-guard`]: '',
@@ -29,8 +29,11 @@ describe('ledger pane drawing', () => {
     [`${ROOT}/demo/MEMORY.md`]: '# Project memory: demo\n\n- [LEDGER.md](LEDGER.md) (state): living state\n- [DECISIONS.md](DECISIONS.md) (decision): 1 current decisions\n- [memory/gotchas.md](memory/gotchas.md) (gotcha): Traps\n',
   }
 
+  let runs: string[][] = []
+
   async function mount(...[$, on, surface = 'terminal']: [...Parameters<TestBody>, ('terminal' | 'desktop')?]) {
     mock.clock(on)
+    runs = []
     on('session.id', () => ({ value: SID }) as never)
     on('env.get', ($, e) => ({ value: (e as { name: string }).name === 'PROJECT_LEDGER_ROOT' ? ROOT : '/home/x' }) as never)
     on('fs.list', () => ({ value: [{ name: 'demo', kind: 'dir' }] }) as never)
@@ -39,6 +42,13 @@ describe('ledger pane drawing', () => {
     on('ui.panes', () => ({ value: [] }) as never)
     on('ui.open', () => ({ value: { isPlaced: true } }) as never)
     on('session.start', ($, e) => ({ cwd: (e as { cwd: string }).cwd }) as never)
+    on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/plugin' } }) as never)
+    on('process.run', ($, e) => {
+      const argv = (e as { argv: string[] }).argv
+      runs.push(argv)
+
+      return { value: { exitCode: 0, stdout: argv[0] === 'git' ? 'Robin\n' : '', stderr: '' } } as never
+    })
     await $.session.start({ cwd: '/w' } as never)
 
     return $.ui.mount({ plugin: 'project', surface, component: 'Pane', requestId: 'ledger', props: {} } as never)
@@ -59,7 +69,7 @@ describe('ledger pane drawing', () => {
     const ui = await mount($, on)
     await ui.press({ key: 'tab:context' })
     expect(await ui.find({ type: 'Button', text: /Unratified lead calls/ })).toBeTruthy()
-    expect(await ui.find({ type: 'Markdown', text: /^1\. Ship Friday\?/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Markdown', text: '**Q1** Ship Friday?' })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: /guard on/ })).toBeTruthy()
     expect(await ui.find({ type: 'Button', text: /Memory · 3/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[gotchas.md](file:///ledgers/demo/memory/gotchas.md)' })).toBeTruthy()
@@ -85,15 +95,7 @@ describe('ledger pane drawing', () => {
   })
 
   test('Ratify runs ledger.sh ratify as the lead; Challenge submits the call to the lead', async ($, on) => {
-    const runs: string[][] = []
     const prompts: string[] = []
-    on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/plugin', CLAUDE_CODE_SESSION_ID: SID } }) as never)
-    on('process.run', ($, e) => {
-      const argv = (e as { argv: string[] }).argv
-      runs.push(argv)
-
-      return { value: { exitCode: 0, stdout: argv[0] === 'git' ? 'Robin\n' : 'ratified D1\n', stderr: '' } } as never
-    })
     on('prompt.submit', ($, e) => {
       prompts.push((e as { text: string }).text)
 
@@ -111,6 +113,15 @@ describe('ledger pane drawing', () => {
     expect(prompts[0]).toContain('challenge D1')
     expect(prompts[0]).toContain('Use JSONL.')
     expect(prompts[0]).toContain('Recorded why: x.')
+    await ui.unmount()
+  })
+
+  test('an open question without an ID makes the pane label it through ledger.sh', async ($, on) => {
+    const saved = files[`${ROOT}/demo/LEDGER.md`]
+    files[`${ROOT}/demo/LEDGER.md`] = '# Ledger\n\n## Open questions\n\n| Question | Ask whom |\n|---|---|\n| New one? | Robin |\n'
+    const ui = await mount($, on)
+    expect(runs).toContainEqual(['bash', '/plugin/hooks/ledger.sh', 'memory', 'demo'])
+    files[`${ROOT}/demo/LEDGER.md`] = saved!
     await ui.unmount()
   })
 })

@@ -170,5 +170,9 @@ export function challengePrompt(d: DecisionItem): string {
   ].join('\n')
 }
 
-// Open questions numbered in LEDGER.md's table order, so "question 3" names one row for the person and the lead alike.
-export const numberedList = (items: string[]) => items.map((q, i) => `${i + 1}. ${q}`).join('\n')
+// An open question's stable ID (Q<n>, given by `ledger.sh`) and its text, as the pane shows it: `**Q3** text`.
+export function questionMarkdown(q: string): string {
+  const m = /^(Q\d+)\b[\s:.·-]*(.*)$/.exec(q)
+
+  return m ? `**${m[1]}** ${m[2]}` : q
+}

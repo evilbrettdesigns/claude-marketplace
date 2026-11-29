@@ -3,7 +3,7 @@ import type { EngineInterface as Engine, Register, RenderChildren } from 'claude
 
 import { ICONS, STATE_ICON } from './icons'
 import type { IconName } from './icons'
-import { DEFAULT_COLLAPSED, age, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, numberedList, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
+import { DEFAULT_COLLAPSED, age, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, openQuestions, questionMarkdown, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
 import type { LedgerDecision, LedgerPaneUi, LedgerView } from '../../types'
 
 const PANE = 'ledger'
@@ -179,7 +179,9 @@ export const register: Register = on => {
           ),
         )}
         {group('Unratified lead calls', current.unratified.length, () => current.unratified.map(unratifiedRow))}
-        {group('Open questions', current.openQuestions.length, () => <Markdown text={numberedList(current.openQuestions)} />)}
+        {group('Open questions', current.openQuestions.length, () =>
+          current.openQuestions.map((q, i) => row(`q:${i}`, 'question', <Markdown text={questionMarkdown(q)} />)),
+        )}
         {group('Current decisions', current.decisions.length, () => (
           <Markdown text={decisionsTable(current.decisions, new Set(current.unratified.map(u => u.id)))} />
         ))}
@@ -250,7 +252,13 @@ export async function refresh($: Engine): Promise<void> {
     if (!current || current.slug !== slug || current.mtimeMs !== mtimeMs) {
       const text = (f: string, fallback = '') => $.fs.read(`${dir}/${f}`).catch(() => fallback)
       const decisionsText = await text('decisions.jsonl')
-      const ledger = await text('LEDGER.md', '_LEDGER.md missing_')
+      let ledger = await text('LEDGER.md', '_LEDGER.md missing_')
+      // A question the lead added without an ID gets one now, so the pane never shows an unlabeled row.
+      if (openQuestions(ledger).some(q => !/^Q\d+\b/.test(q))) {
+        const env = await $.process.hookEnv()
+        await $.process.run(['bash', `${env.CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh`, 'memory', slug], { env }).catch(() => undefined)
+        ledger = await text('LEDGER.md', ledger)
+      }
       const next: LedgerView = {
         slug,
         dir,

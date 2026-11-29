@@ -266,6 +266,36 @@ ledger_memory_field() {
   awk -v k="$2" 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && index($0, k ": ") == 1 { print substr($0, length(k) + 3); exit }' "$1"
 }
 
+# Gives every row of LEDGER.md's "Open questions" table a stable ID (Q<n>) at the start of its first cell.
+# IDs are never reused: questions-seq keeps the highest ever given, so a closed Q3 stays Q3 in old messages.
+ledger_label_questions() {
+  local dir="$1" f="$1/LEDGER.md" seq tmp n
+  [ -f "$f" ] || return 0
+  # Nothing to do unless some row lacks an ID.
+  awk '/^##[ \t]+Open questions[ \t]*$/ { t = 1; next } t && /^##? / { t = 0 } t && /^\|/ {
+      c = $0; sub(/^\|[ \t]*/, "", c); split(c, a, "|"); q = a[1]; sub(/[ \t]+$/, "", q)
+      if (q == "" || q ~ /^:?-+:?$/ || tolower(q) == "question" || q ~ /^Q[0-9]+([^0-9]|$)/) next; found = 1 }
+    END { exit !found }' "$f" || return 0
+  ledger_lock "$dir/.ledger.lock" || return 1
+  seq=$(cat "$dir/questions-seq" 2>/dev/null); seq=${seq:-0}
+  n=$(grep -oE '(^|[^A-Za-z0-9])Q[0-9]+' "$f" | grep -oE '[0-9]+' | sort -n | tail -1); n=${n:-0}
+  [ "$n" -gt "$seq" ] && seq=$n
+  tmp="$f.tmp.$$"
+  awk -v seq="$seq" -v out="$dir/questions-seq.tmp.$$" '
+    /^##[ \t]+Open questions[ \t]*$/ { t = 1; print; next }
+    t && /^##? / { t = 0 }
+    t && /^\|/ {
+      c = $0; sub(/^\|[ \t]*/, "", c); split(c, a, "|"); q = a[1]; sub(/[ \t]+$/, "", q)
+      if (!(q == "" || q ~ /^:?-+:?$/ || tolower(q) == "question" || q ~ /^Q[0-9]+([^0-9]|$)/)) {
+        seq++; sub(/^\|[ \t]*/, "| Q" seq " ")
+      }
+    }
+    { print }
+    END { print seq > out }' "$f" >"$tmp" && mv "$tmp" "$f" && mv "$dir/questions-seq.tmp.$$" "$dir/questions-seq"
+  rm -f "$dir/questions-seq.tmp.$$"
+  ledger_unlock "$dir/.ledger.lock"
+}
+
 # Regenerates MEMORY.md and prints it. Seeds the typed files a 2.0 ledger lacks.
 ledger_memory_index() {
   local dir="$1" slug f type desc n out
@@ -328,9 +358,10 @@ ledger_context() {
   ledger_valid_slug "$slug" || return 1
   dir="$(ledger_root)/$slug"
   max=$(ledger_inject_max); share=$(ledger_share); mshare=$(ledger_memory_share)
-  ledger=$(cat "$dir/LEDGER.md" 2>/dev/null)
   # Every lead start re-renders DECISIONS.md, so a file an older version wrote takes the current layout.
   [ -f "$dir/decisions.jsonl" ] && ledger_render_decisions "$dir" 2>/dev/null
+  ledger_label_questions "$dir" 2>/dev/null
+  ledger=$(cat "$dir/LEDGER.md" 2>/dev/null)
   memory=$(ledger_memory_index "$dir" 2>/dev/null)
   for f in requirements gotchas; do
     [ -s "$dir/memory/$f.md" ] && memory="$memory
@@ -761,6 +792,7 @@ ledger_cli() {
       [ -d "$root/$slug" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
       # Re-render DECISIONS.md too, so a file written by an older version takes the current layout.
       [ -f "$root/$slug/decisions.jsonl" ] && ledger_render_decisions "$root/$slug"
+      ledger_label_questions "$root/$slug"
       ledger_memory_index "$root/$slug"
       ;;
     path)

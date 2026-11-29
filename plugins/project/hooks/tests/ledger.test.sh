@@ -173,6 +173,35 @@ check "memory flags a file without frontmatter" has "$idx" "(untyped: add frontm
 rm -f "$dir/memory/loose.md"; L memory demo >/dev/null
 rm -f "$dir/memory/gotchas.md"; L memory demo >/dev/null
 check "memory re-seeds a missing typed file" [ -f "$dir/memory/gotchas.md" ]
+qd="$root/qq"; L init qq Q >/dev/null
+cat >>"$qd/LEDGER.md" <<'MD'
+
+## Open questions
+
+| Question | Ask whom |
+|---|---|
+| Long-term goal? | Robin |
+| Q1 CRON_SECRET unset: fail or keep | lead |
+| Q7 audit table | lead |
+| Ratify disk-only? | Robin |
+
+## Relay gaps
+
+| Date | Child |
+|---|---|
+| 2026-01-01 | x |
+MD
+L memory qq >/dev/null
+check "questions without an ID get the next Q after the highest" grep -q '^| Q8 Long-term goal? | Robin |$' "$qd/LEDGER.md"
+check "a second unlabeled question gets Q9" grep -q '^| Q9 Ratify disk-only? | Robin |$' "$qd/LEDGER.md"
+check "labeled questions keep their IDs" grep -q '^| Q1 CRON_SECRET' "$qd/LEDGER.md"
+check "other tables are left alone" grep -q '^| 2026-01-01 | x |$' "$qd/LEDGER.md"
+sed -i.bak '/Q9 Ratify/d; /Q8 Long-term/d' "$qd/LEDGER.md"; rm -f "$qd/LEDGER.md.bak"
+awk '{ print } /^\| Q7 audit table/ { print "| New one? | lead |" }' "$qd/LEDGER.md" >"$qd/x" && mv "$qd/x" "$qd/LEDGER.md"
+L memory qq >/dev/null
+check "a closed ID is never reused" grep -q '^| Q10 New one? | lead |$' "$qd/LEDGER.md"
+before=$(cat "$qd/LEDGER.md"); L memory qq >/dev/null
+check "labeling is idempotent" [ "$before" = "$(cat "$qd/LEDGER.md")" ]
 printf -- '- **D1** · old line layout\n' >"$dec"; L memory demo >/dev/null
 check "memory re-renders an old DECISIONS.md as a table" grep -q '^| ID | Date |' "$dec"
 printf -- '- **D1** · old line layout\n' >"$dec"; L context demo >/dev/null

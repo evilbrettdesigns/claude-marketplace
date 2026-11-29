@@ -100,7 +100,7 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
   sub-leads. Each row has a state icon, the child's title and a line with its ticket, model and
   state; outside the desktop app the title links to the child's session.
   **Context**: Memory (each file with its type and age), Unratified lead calls, Open questions
-  (from `LEDGER.md`, numbered in table order so you can say "question 3"), Current decisions as a table, and the ledger (its path, the guard and the
+  (from `LEDGER.md`, each with a stable ID such as Q3 that you can refer to), Current decisions as a table, and the ledger (its path, the guard and the
   published page). Each unratified lead call has two buttons on the right: **✓** ratifies it
   (`ledger.sh ratify`, by the name in `git config user.name`), and **⨉** challenges it by
   sending the call and its recorded reason to the lead, which lays out the context and asks
@@ -120,7 +120,8 @@ ledger root.
 `ledger.sh` commands: `init`, `join`, `leave`, `delegate`, `which`, `decide`, `ratify`,
 `decisions [--current|--unratified|--all]`, `child add|done|state`, `archived`, `publish`,
 `status`, `doctor`, `context`, `memory`, `path`, `config`, `list`. `memory` regenerates
-`MEMORY.md` (and re-seeds a missing typed file). `decide` and `ratify` refuse sessions not listed as leads;
+`MEMORY.md` and `DECISIONS.md`, re-seeds a missing typed file, and gives each open question in
+`LEDGER.md` without an ID the next `Q<n>` (IDs are never reused; `questions-seq` keeps the last). `decide` and `ratify` refuse sessions not listed as leads;
 `ratify` appends a line and never edits the original decision. `decide --id D<n> --date <date>`
 imports a decision from an older log under its original number.
 
