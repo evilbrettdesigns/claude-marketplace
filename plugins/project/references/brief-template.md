@@ -1,0 +1,40 @@
+# Child brief template
+
+Every brief a lead sends to a child session, subagent, workflow agent or teammate fills every
+line below. A line that does not apply says `none`; no line is dropped. Keep the brief short:
+name files and decisions, don't paste them.
+
+```markdown
+<one or two sentences: what this child builds and why, in the lead's own words>
+
+Stop at: <where the work stops, e.g. "open PR against main with green CI, not merged">
+Model: <haiku|sonnet|opus|fable>. <For opus, required: why this needs opus. For fable, required: who approved it.> (see model-routing.md)
+Effort: <low|medium|high>
+Permission mode: auto
+Shared notes folder: <absolute path, or none>
+Ledger: <absolute ledger path>. Read LEDGER.md first, then DECISIONS.md.
+Binding decisions: <D-numbers that bind this scope, e.g. D3, D7>
+Scope: <files or area this child owns>. Out of scope: <what to leave alone, and who owns it>.
+Done: <the bar, e.g. tests green, review run with real findings fixed>
+
+- First, record yourself: `bash "<plugin root>/hooks/ledger.sh" delegate <slug> "$CLAUDE_CODE_HOST_SESSION_ID" [repo] [ticket] [branch] [model]`
+  (the lead fills the slug and plugin root). A chip the user starts is not recorded by the lead's hooks.
+- Arm auto-fix right after opening the PR (`mcp__ccd_pr__set_monitor`, `auto_fix: true`).
+- Ask the lead first (`<lead session id>`). You may ask the user directly when compression would
+  lose what matters; then report the answer to the lead. Never record decisions yourself.
+- Progress goes on the PR and the ticket, not in messages to the lead.
+- On automated events (CI, bot comments), end silently when nothing needs the lead or user: no
+  "nothing changed", no notes on stale bot posts, no "still waiting for review/merge". Write PRs as
+  `repo[PR n]` linked to the URL, never `owner/repo#n` or its title.
+- Write any report longer than a few lines to a file in the shared notes folder
+  (`<shared notes folder>`), then message the lead the path plus three lines: result, what is not
+  done or verified, and what needs the lead. Never paste the report into a message.
+```
+
+Rules for the lead filling it in:
+
+- Permission mode is `auto` unless the user said otherwise: permission prompts inside children stall work.
+- Pick the model and effort by [`model-routing.md`](model-routing.md).
+- When you write to the user, never use a ledger short code (D#, R#, A#, W#, N#) alone: say in
+  plain English what it is and link the source (PR, ticket, report file) where one exists; the
+  code may follow in parentheses.

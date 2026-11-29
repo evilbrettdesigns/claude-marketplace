@@ -14,6 +14,11 @@
       "name": "fontawesome",
       "source": "./plugins/fontawesome",
       "description": "FontAwesome toolkit for React — live icon search, end-to-end install (Free/Pro Kit/Pro npm), styling, stack/mask/layer compositing, tree-shake subsetting, and best-practice audits via 6 specialized subagents."
+    },
+    {
+      "name": "project",
+      "source": "./plugins/project",
+      "description": "Long-lived lead sessions for a project: a ledger on disk in ~/.claude/ledgers/ holds every settled decision and the project state, and its hooks re-inject it after each compaction."
     }
   ]
 }
