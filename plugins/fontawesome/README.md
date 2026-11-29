@@ -66,7 +66,7 @@ For icons used in 3+ places, the installer/subsetter optionally generates a `src
 Plugin lives in this marketplace. From a Claude Code project:
 
 ```bash
-/plugin install fontawesome@evilbrettdesigns
+/plugin install fontawesome@gtibrett
 ```
 
 ## Use
