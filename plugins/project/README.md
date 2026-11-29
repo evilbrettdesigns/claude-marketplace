@@ -97,9 +97,8 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
   ledger and memory included), no child sessions, no messages to other sessions, no state
   changes. The guard enforces it for the rest of the turn; see [Guard](#guard). If the answer
   shows something that should change, the lead names it so you can ask in a normal message.
-- **ledger** (typed by the user). Opens or closes the ledger panes beside the chat: two panes,
-  **Children** and **Context**, which the app draws as its own tabs, like the Threads and Context
-  panes of Claude Projects. Each is made of collapsible groups
+- **ledger** (typed by the user). Opens or closes the ledger pane beside the chat. It has two
+  tabs, like the Threads and Context panes of Claude Projects, each made of collapsible groups
   with counts. **Children**: Waiting on you, Working, Ready for review and Done (collapsed), then
   sub-leads. Each row has a state icon, the child's title and a line with its ticket, model and
   state; outside the desktop app the title links to the child's session.
@@ -275,8 +274,6 @@ bash plugins/project/hooks/tests/ask-mode.test.sh
   - Child alerts: a native notification in the primary lead when a child turns blocked or done,
     with a `childAlerts` option to turn them off.
   - The minimized pane (a desktop widget) shows a glance instead of the full pane.
-  - Children and Context are two panes, so the app draws them as its own tabs instead of buttons
-    inside one pane.
 
 - **2.2.0** — `/project:ask`, a read-only turn.
   - The new `ask` skill answers a question about the project from the ledger, its memory and

@@ -7,27 +7,7 @@ import type { IconName } from './icons'
 import { DEFAULT_COLLAPSED, age, widgetGlance, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, openQuestions, questionMarkdown, parseChildRows, parseMemoryIndex, replacedDecisions, subLeads, unratifiedDecisions } from './model'
 import type { LedgerDecision, LedgerPaneUi, LedgerView } from '../../types'
 
-// Two panes, which the surface draws as two tabs, as the Projects side pane draws Threads and Context.
 const PANE = 'ledger'
-const CONTEXT_PANE = 'ledger-context'
-const PANES = [
-  { id: PANE, tab: 'children', title: 'Children' },
-  { id: CONTEXT_PANE, tab: 'context', title: 'Context' },
-] as const
-
-async function openPanes($: Engine): Promise<{ isPlaced: boolean; reason?: string }> {
-  let first: { isPlaced: boolean; reason?: string } | undefined
-  for (const p of PANES) {
-    const opened = (await $.ui.open({ id: p.id, title: p.title })) as { isPlaced: boolean; reason?: string }
-    first ??= opened
-  }
-
-  return first ?? { isPlaced: false }
-}
-
-async function closePanes($: Engine): Promise<void> {
-  for (const p of PANES) await $.ui.close({ id: p.id }).catch(() => undefined)
-}
 const FILES = ['MEMORY.md', 'LEDGER.md', 'decisions.jsonl', 'children.tsv', 'leads', 'publish', 'purity-guard']
 const SESSION_LINK = 'claude://claude.ai/epitaxy/'
 const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-6' })
@@ -49,15 +29,15 @@ export const register: Register = on => {
     await refresh($)
     const current = await read($, view)
     if (!current) return { text: 'This session is not bound to a ledger. Run /project:init or /project:join first.' }
-    const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE || pane.id === CONTEXT_PANE)
+    const isOpen = (await $.ui.panes()).some(pane => pane.id === PANE)
     if (isOpen) {
-      await closePanes($)
+      await $.ui.close({ id: PANE })
 
       return { text: 'Ledger pane closed.' }
     }
-    const opened = await openPanes($)
+    const opened = await $.ui.open({ id: PANE, title: `Ledger · ${current.slug}` })
     if (!opened.isPlaced) {
-      await closePanes($)
+      await $.ui.close({ id: PANE })
 
       return { text: `Ledger pane not placed: ${opened.reason}` }
     }
@@ -65,13 +45,11 @@ export const register: Register = on => {
     return { text: `Ledger pane opened for ${current.slug}.` }
   })
 
-  // Two panes, drawn as the surface's own tabs: children grouped by state, and the project's context.
-  // A group's header is a Button that collapses it; the collapsed groups live in an atom.
+  // Two tabs, as the Projects Threads and Context panes: children grouped by state, and the project's context.
+  // A group's header is a Button that collapses it; the tab and the collapsed groups live in an atom.
   // Session links are markdown, since the desktop draws only https: Link elements. A memory file opens in the pane itself:
   // the desktop refuses a file: link outside the session's folders, and the ledger lives under ~/.claude.
-  for (const pane of PANES) on('ui.render', { component: 'Pane', requestId: pane.id }, async ($, e) => {
-    const tab = pane.tab
-
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const els = $.ui.resolve(e)
     const { Box, Text, Button, Markdown } = els
     const current = await read($, view)
@@ -91,6 +69,7 @@ export const register: Register = on => {
     }
     const ui = await read($, paneUi)
     const now = await $.clock.now()
+    const setTab = (tab: LedgerPaneUi['tab']) => () => update($, paneUi, u => ({ ...u, tab, preview: null }))
     const openFile = (title: string, path: string) => async () => {
       // DECISIONS.md is generated: re-render it first, so the reader never shows a layout an older version wrote.
       if (path.endsWith('/DECISIONS.md')) {
@@ -105,7 +84,7 @@ export const register: Register = on => {
       <Markdown key={key} text={fileLink(title, path)} onLinkPress={openFile(title, path)} />
     )
 
-    if (tab === 'context' && ui.preview) {
+    if (ui.preview) {
       const p = ui.preview
 
       return (
@@ -229,7 +208,15 @@ export const register: Register = on => {
       </Box>
     )
 
-    return tab === 'children' ? children : context
+    return (
+      <Box flexDirection="column" gap={1}>
+        <Box gap={1}>
+          <Button key="tab:children" label={`Children · ${live.length}`} variant={ui.tab === 'children' ? 'primary' : 'secondary'} onPress={setTab('children')} />
+          <Button key="tab:context" label="Context" variant={ui.tab === 'context' ? 'primary' : 'secondary'} onPress={setTab('context')} />
+        </Box>
+        {ui.tab === 'children' ? children : context}
+      </Box>
+    )
   })
 }
 
@@ -303,7 +290,7 @@ export async function refresh($: Engine): Promise<void> {
     }
     if (openedSlug !== slug) {
       openedSlug = slug
-      void openPanes($)
+      void $.ui.open({ id: PANE, title: `Ledger · ${slug}` })
     }
   } catch {
     // A failed read must not break the turn; the next event retries.

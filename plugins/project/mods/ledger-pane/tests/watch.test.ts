@@ -45,7 +45,7 @@ describe('ledger pane refresh', () => {
     const s = stage(on, files)
     on('turn.complete', () => ({ text: '' }) as never)
     await $.session.start({ cwd: '/work' } as never)
-    expect(s.opened).toEqual(['ledger', 'ledger-context'])
+    expect(s.opened).toEqual(['ledger'])
 
     const afterLoad = s.count.reads
     await s.clock.advance(60_000)
@@ -55,7 +55,7 @@ describe('ledger pane refresh', () => {
     s.touch()
     await $.turn.complete(TURN)
     expect(s.count.reads).toBeGreaterThan(afterLoad)
-    expect(s.opened).toEqual(['ledger', 'ledger-context'])
+    expect(s.opened).toEqual(['ledger'])
   })
 
   test('a read error is retried at the next event', async ($, on) => {
@@ -67,6 +67,6 @@ describe('ledger pane refresh', () => {
     expect(s.opened).toEqual([])
     fail = false
     await $.turn.complete(TURN)
-    expect(s.opened).toEqual(['ledger', 'ledger-context'])
+    expect(s.opened).toEqual(['ledger'])
   })
 })
