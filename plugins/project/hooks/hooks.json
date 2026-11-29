@@ -1,0 +1,76 @@
+{
+  "description": "project: summary instructions before compaction and the ledger re-injected after it for bound lead sessions; edits, commits and PR creation denied to leads whose ledger has the purity-guard marker, and a bound lead's own lookups sent to lead-runner; a bound lead's started child sessions recorded in children.tsv; a Notion push dispatched to a Haiku agent after a product or architecture decision when publishTarget is notion; plugin options written to ~/.claude/ledgers/config; a ledger pane mod beside the chat and a statusline mod that shows a bound lead's context and a Compact button at leadCompactTokens",
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/precompact-ledger.sh\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sessionstart-ledger.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sessionstart-rules.sh\""
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/write-config.sh\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse-lead-guard.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__ccd_session__start_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/posttooluse-roster.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/posttooluse-decide.sh\""
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    "../mods/register.tsx"
+  ]
+}
