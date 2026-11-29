@@ -75,6 +75,16 @@ def line:
      elif (.status | startswith("Superseded")) then " \(.status)."
      else "" end);
 def fields: [.id, .date, .kind, .decision, .why, .accountable, .consulted, .status] | @tsv;
+def cell: tostring | gsub("[\\r\\n]+"; " ") | gsub("\\|"; "\\|");
+def row:
+  "| **\(.id)** | \(.date) | \(.kind | cell) | \(.decision | cell) | \(.why | cell) | "
+  + (.accountable | cell)
+  + (if .consulted != "" then " (consulted: \(.consulted | cell))" else "" end)
+  + (if .from != "" then " (settled in \(.from | cell))" else "" end)
+  + " | "
+  + (if .status == "Ratified" then "Ratified by \(.ratified | cell)" else .status end)
+  + (if .supersedes != "" then "; supersedes \(.supersedes)" else "" end)
+  + " |";
 '
 
 # ledger_jq <dir> <filter> [jq options...]: runs the filter over decisions.jsonl as one array.
@@ -100,7 +110,8 @@ ledger_render_decisions() {
   local dir="$1" tmp="$1/DECISIONS.md.tmp.$$"
   {
     printf '# Decisions: %s\n\nGenerated from decisions.jsonl by `ledger.sh`. Do not edit; use `ledger.sh decide` and `ratify`.\n\n' "$(basename "$dir")"
-    ledger_decisions "$dir" all
+    printf '| ID | Date | Kind | Decision | Why | Accountable | Status |\n|---|---|---|---|---|---|---|\n'
+    ledger_jq "$dir" 'view | .[] | row'
   } >"$tmp" && mv "$tmp" "$dir/DECISIONS.md"
   # MEMORY.md carries the current-decision count.
   ledger_memory_index "$dir" >/dev/null 2>&1 || true

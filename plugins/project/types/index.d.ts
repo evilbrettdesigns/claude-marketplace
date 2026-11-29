@@ -1,4 +1,4 @@
-export type LedgerDecision = { id: string; date: string; kind: string; decision: string; accountable: string }
+export type LedgerDecision = { id: string; date: string; kind: string; decision: string; why: string; accountable: string }
 
 export type LedgerChild = { session: string; ticket: string; model: string; state: string; title: string }
 

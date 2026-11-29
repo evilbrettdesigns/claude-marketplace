@@ -27,6 +27,7 @@ L join demo lead "demo lead" >/dev/null
 dir="$root/demo"; dec="$dir/DECISIONS.md"
 check "init writes children.tsv header" grep -q '^# session' "$dir/children.tsv"
 check "init writes decisions.jsonl and DECISIONS.md" [ -f "$dir/decisions.jsonl" -a -f "$dec" ]
+check "DECISIONS.md is a table" grep -q "^| ID | Date | Kind | Decision | Why | Accountable | Status |$" "$dec"
 check "init writes no INBOX.md" [ ! -e "$dir/INBOX.md" ]
 
 # --- leads, roles and the purity-guard marker ---
@@ -76,17 +77,17 @@ check "child row is gone after leave" bash -c "! grep -q '^local_jj' '$root/kid/
 # --- decide ---
 out=$(L decide demo --by Robin --kind product --consulted "Sam https://example.com/x" --from local_1234-abcd "Ship weekly." "Smaller batches cut rollback risk.")
 check "decide prints the next id" [ "$out" = D2 ]
-row=$(grep '^- \*\*D2\*\*' "$dec")
+row=$(grep '^- \*\*D2\*\*' <(L decisions demo --all))
 check "D2 renders kind, why and accountable" has "$row" "· product · Ship weekly. Why: Smaller batches cut rollback risk. Accountable: Robin."
 check "D2 renders Consulted with link" has "$row" "Consulted: Sam (https://example.com/x)."
 check "D2 renders Settled in" has "$row" "Settled in: local_1234-abcd."
 check "jsonl holds one object per decision" [ "$(jq -s 'map(select(.id)) | length' "$dir/decisions.jsonl")" = 2 ]
 L decide demo --by lead "Use tabs" "Matches the existing files" >/dev/null
-check "--by lead is an unratified lead call" grep -q '^- \*\*D3\*\* .*Accountable: lead\. (unratified lead call)$' "$dec"
-check "decision and why gain a period" grep -q 'Use tabs\. Why: Matches the existing files\.' "$dec"
+check "--by lead is an unratified lead call" grep -q '^- \*\*D3\*\* .*Accountable: lead\. (unratified lead call)$' <(L decisions demo --all)
+check "decision and why gain a period" grep -q 'Use tabs\. Why: Matches the existing files\.' <(L decisions demo --all)
 L decide demo --by Robin --supersedes D2 "Ship daily." "CI is fast enough now" >/dev/null
-check "D4 names D2" grep -q '^- \*\*D4\*\* .*Supersedes D2\.$' "$dec"
-check "D2 is marked superseded" grep -q '^- \*\*D2\*\* .*Superseded by D4\.$' "$dec"
+check "D4 names D2" grep -q '^- \*\*D4\*\* .*Supersedes D2\.$' <(L decisions demo --all)
+check "D2 is marked superseded" grep -q '^- \*\*D2\*\* .*Superseded by D4\.$' <(L decisions demo --all)
 cur=$(L decisions demo)
 check "current hides superseded D2" lacks "$cur" "**D2**"
 check "current keeps D4" has "$cur" "**D4**"
@@ -95,7 +96,7 @@ check "text may quote Accountable: and Supersedes D1" bash -c "CLAUDE_CODE_SESSI
 check "quoted Supersedes does not supersede D1" has "$(L decisions demo)" "**D1**"
 out=$(L decide demo --by Robin --id D40 --date 2026-01-02 "Imported." "Seeded from an older log.")
 check "--id and --date seed an existing decision" [ "$out" = D40 ]
-check "seeded row keeps its date" grep -q '^- \*\*D40\*\* · 2026-01-02 · ' "$dec"
+check "seeded row keeps its date" grep -q '^- \*\*D40\*\* · 2026-01-02 · ' <(L decisions demo --all)
 check "next id follows the highest" [ "$(L decide demo --by Robin "Next." "After the import.")" = D41 ]
 
 rej() { local label="$1"; shift; if L "$@" >/dev/null 2>&1; then fail "$label"; else pass "$label"; fi; }
@@ -119,7 +120,9 @@ check "D3 is listed unratified" has "$(L decisions demo --unratified)" "**D3**"
 rej "ratify --by lead" ratify demo D3 --by lead
 rej "ratify a decided row" ratify demo D4 --by Robin
 check "ratify D3" [ "$(L ratify demo D3 --by Robin)" = "ratified D3" ]
-check "ratify renders on the row" grep -q '^- \*\*D3\*\* .*Ratified by Robin on [0-9-]*\.$' "$dec"
+check "ratify renders on the row" grep -q '^- \*\*D3\*\* .*Ratified by Robin on [0-9-]*\.$' <(L decisions demo --all)
+check "the table row shows the ratification" grep -q '^| \*\*D3\*\* | .* | lead | Ratified by Robin on [0-9-]* |$' "$dec"
+check "the table row shows superseded" grep -q '^| \*\*D2\*\* | .* | Superseded by D4 |$' "$dec"
 check "ratified row leaves --unratified" lacks "$(L decisions demo --unratified)" "**D3**"
 rej "ratify twice" ratify demo D3 --by Robin
 check "ratify does not bump ids" [ "$(L decide demo --by Robin "After ratify." "Ids skip ratify lines.")" = D42 ]

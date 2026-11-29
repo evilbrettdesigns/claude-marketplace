@@ -3,7 +3,7 @@ import type { EngineInterface as Engine, Register, RenderChildren } from 'claude
 
 import { ICONS, STATE_ICON } from './icons'
 import type { IconName } from './icons'
-import { DEFAULT_COLLAPSED, age, childLabel, currentDecisions, decisionMeta, fileLink, previewText, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
+import { DEFAULT_COLLAPSED, age, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
 import type { LedgerDecision, LedgerPaneUi, LedgerView } from '../../types'
 
 const PANE = 'ledger'
@@ -95,11 +95,14 @@ export const register: Register = on => {
 
       return <Text dimColor>{i.glyph}</Text>
     }
-    // One row: an icon, the main line, and a dim second line.
-    const row = (key: string, name: IconName, main: RenderChildren, meta?: string) => (
+    // One row: an icon, the main line and a dim second line, then any actions aligned right.
+    // The icon never shrinks, so a long second line cannot squeeze it out.
+    const row = (key: string, name: IconName, main: RenderChildren, meta?: string, actions?: RenderChildren) => (
       <Box key={key} gap={1} alignItems="flex-start">
-        <Box paddingTop={0.25}>{icon(name)}</Box>
-        <Box flexDirection="column" flexShrink={1}>
+        <Box paddingTop={0.25} flexShrink={0}>
+          {icon(name)}
+        </Box>
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
           {main}
           {meta ? (
             <Text size="caption" dimColor wrap="truncate-end">
@@ -107,6 +110,11 @@ export const register: Register = on => {
             </Text>
           ) : null}
         </Box>
+        {actions ? (
+          <Box gap={1} flexShrink={0} alignItems="center">
+            {actions}
+          </Box>
+        ) : null}
       </Box>
     )
     const group = (name: string, count: number, body: () => RenderChildren) => {
@@ -123,8 +131,24 @@ export const register: Register = on => {
         </Box>
       )
     }
-    const decisionRow = (d: LedgerDecision, unratified: boolean) =>
-      row(`d:${d.id}`, unratified ? 'unratified' : 'decision', <Markdown text={`**${d.id}** ${d.decision}`} />, decisionMeta(d))
+    // Ratify runs `ledger.sh ratify` as this lead session, by the name git knows the person by.
+    const ratify = (d: LedgerDecision) => async () => {
+      const env = await $.process.hookEnv()
+      const cli = `${env.CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh`
+      const who = (await $.process.run(['git', 'config', 'user.name']).catch(() => undefined))?.stdout.trim() || 'user'
+      const out = await $.process.run(['bash', cli, 'ratify', current.slug, d.id, '--by', who], { env }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
+      $.ui.toast(out.exitCode === 0 ? `Ratified ${d.id} by ${who}.` : `Could not ratify ${d.id}: ${out.stderr.trim() || out.stdout.trim()}`)
+      await refresh($)
+    }
+    // Challenge hands the call to the lead in this session, so the person argues it there.
+    const challenge = (d: LedgerDecision) => async () => {
+      await $.prompt.submit({ text: challengePrompt(d) })
+    }
+    const unratifiedRow = (d: LedgerDecision) =>
+      row(`d:${d.id}`, 'unratified', <Markdown text={`**${d.id}** ${d.decision}`} />, decisionMeta(d), [
+        <Button key={`ratify:${d.id}`} label="✓" onPress={ratify(d)} />,
+        <Button key={`challenge:${d.id}`} label="⨉" onPress={challenge(d)} />,
+      ])
     const live = current.children.filter(c => c.state !== 'archived')
     const sessionLinks = e.surface !== 'desktop'
     const childMain = (label: string, session: string) =>
@@ -149,9 +173,11 @@ export const register: Register = on => {
             row(`m:${m.path}`, 'file', fileRow(`file:${m.path}`, m.path.replace(/^memory\//, ''), `${current.dir}/${m.path}`), [m.type, m.mtimeMs ? age(m.mtimeMs, now) : '', m.description].filter(Boolean).join(' · ')),
           ),
         )}
-        {group('Unratified lead calls', current.unratified.length, () => current.unratified.map(d => decisionRow(d, true)))}
+        {group('Unratified lead calls', current.unratified.length, () => current.unratified.map(unratifiedRow))}
         {group('Open questions', current.openQuestions.length, () => current.openQuestions.map((q, i) => row(`q:${i}`, 'question', <Markdown text={q} />)))}
-        {group('Current decisions', current.decisions.length, () => current.decisions.map(d => decisionRow(d, current.unratified.some(u => u.id === d.id))))}
+        {group('Current decisions', current.decisions.length, () => (
+          <Markdown text={decisionsTable(current.decisions, new Set(current.unratified.map(u => u.id)))} />
+        ))}
         {group('Ledger', 1, () =>
           row(
             'ledger',

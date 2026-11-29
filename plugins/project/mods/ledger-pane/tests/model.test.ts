@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { PREVIEW_MAX, age, childLabel, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
+import { PREVIEW_MAX, age, challengePrompt, childLabel, decisionsTable, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
 
 const row = (id: string, accountable: string, extra: Record<string, string> = {}) =>
   JSON.stringify({ id, date: '2026-11-16', kind: '', decision: `${id}.`, why: 'x.', accountable, consulted: '', from: '', supersedes: '', ...extra })
@@ -80,5 +80,19 @@ describe('ledger pane model', () => {
     expect(previewText('---\nname: g\ntype: gotcha\n---\n\nBody.\n')).toBe('Body.\n')
     expect(previewText('No frontmatter.')).toBe('No frontmatter.')
     expect(previewText('x'.repeat(PREVIEW_MAX + 5))).toContain('cut at')
+  })
+
+  test('the decisions table escapes pipes and flags unratified calls', () => {
+    const table = decisionsTable(currentDecisions(text), new Set(['D2']))
+    expect(table.split('\n').slice(0, 2)).toEqual(['| ID | Decision | Accountable | Date |', '|---|---|---|---|'])
+    expect(table).toContain('| **D2** ⚑ | D2. | lead | 2026-11-16 |')
+    expect(decisionsTable([{ id: 'D9', date: 'd', kind: '', decision: 'a | b', why: '', accountable: 'x' }], new Set())).toContain('a \\| b')
+  })
+
+  test('the challenge prompt names the call, its why, and asks for context first', () => {
+    const p = challengePrompt(unratifiedDecisions(text)[0]!)
+    expect(p).toContain('challenge D2')
+    expect(p).toContain('Recorded why: x.')
+    expect(p).toContain('Do not ratify or supersede it')
   })
 })

@@ -77,9 +77,37 @@ describe('ledger pane drawing', () => {
     await ui.press({ key: 'preview:back' })
     await ui.press({ key: 'group:Memory' })
     expect(await ui.find({ type: 'Button', text: /▸  Memory · 2/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Markdown', text: /^\| ID \| Decision \| Accountable \| Date \|/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[LEDGER.md](file:///ledgers/demo/LEDGER.md)' })).toBeFalsy()
     await ui.press({ key: 'tab:children' })
     expect(await ui.find({ type: 'Text', text: 'Build the importer' })).toBeTruthy()
+    await ui.unmount()
+  })
+
+  test('Ratify runs ledger.sh ratify as the lead; Challenge submits the call to the lead', async ($, on) => {
+    const runs: string[][] = []
+    const prompts: string[] = []
+    on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/plugin', CLAUDE_CODE_SESSION_ID: SID } }) as never)
+    on('process.run', ($, e) => {
+      const argv = (e as { argv: string[] }).argv
+      runs.push(argv)
+
+      return { value: { exitCode: 0, stdout: argv[0] === 'git' ? 'Robin\n' : 'ratified D1\n', stderr: '' } } as never
+    })
+    on('prompt.submit', ($, e) => {
+      prompts.push((e as { text: string }).text)
+
+      return { drop: 'test' } as never
+    })
+    on('ui.toast', () => ({ value: undefined }) as never)
+    const ui = await mount($, on, 'desktop')
+    await ui.press({ key: 'tab:context' })
+    await ui.press({ key: 'ratify:D1' })
+    expect(runs).toContainEqual(['bash', '/plugin/hooks/ledger.sh', 'ratify', 'demo', 'D1', '--by', 'Robin'])
+    await ui.press({ key: 'challenge:D1' })
+    expect(prompts[0]).toContain('challenge D1')
+    expect(prompts[0]).toContain('Use JSONL.')
+    expect(prompts[0]).toContain('Recorded why: x.')
     await ui.unmount()
   })
 })

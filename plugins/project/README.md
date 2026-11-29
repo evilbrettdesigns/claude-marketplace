@@ -100,8 +100,11 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
   sub-leads. Each row has a state icon, the child's title and a line with its ticket, model and
   state; outside the desktop app the title links to the child's session.
   **Context**: Memory (each file with its type and age), Unratified lead calls, Open questions
-  (from `LEDGER.md`), Current decisions, and the ledger (its path, the guard and the published
-  page). A memory file opens inside the pane, since the desktop app will not open files outside a
+  (from `LEDGER.md`), Current decisions as a table, and the ledger (its path, the guard and the
+  published page). Each unratified lead call has two buttons on the right: **✓** ratifies it
+  (`ledger.sh ratify`, by the name in `git config user.name`), and **⨉** challenges it by
+  sending the call and its recorded reason to the lead, which lays out the context and asks
+  what you would change. A memory file opens inside the pane, since the desktop app will not open files outside a
   session's folders and the ledger lives under `~/.claude`. PR state is not shown: the app's CI pane tracks the PRs the lead watches. Without
   the mod, it opens `MEMORY.md` in the Files pane.
 
@@ -216,7 +219,9 @@ bash plugins/project/hooks/tests/lead-guard.test.sh
     upgrades on its first start.
   - Leads get the memory on startup and resume as well as compaction (default cap 12000
     characters). Children listed in `children.tsv` get the index and send new facts to the lead.
-  - The ledger pane has Children and Context tabs with collapsible groups and counts.
+  - The ledger pane has Children and Context tabs with collapsible groups and counts, row icons,
+    an in-pane reader for memory files, and Ratify and Challenge buttons on unratified calls.
+  - `DECISIONS.md` is a table; `ledger.sh decisions` still prints one decision per line.
   - PR state is gone from `status`, `doctor` and the pane, and `gh` is no longer used. The lead
     watches each child's PR with auto-fix off so the app's CI pane tracks it; auto-fix stays with
     the child that opened it.

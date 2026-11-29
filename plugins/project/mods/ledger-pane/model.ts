@@ -22,9 +22,9 @@ function parse(text: string): { decisions: Decision[]; ratified: Set<string>; su
 }
 
 // What a pane row shows of a decision.
-export type DecisionItem = { id: string; date: string; kind: string; decision: string; accountable: string }
+export type DecisionItem = { id: string; date: string; kind: string; decision: string; why: string; accountable: string }
 
-const item = (d: Decision): DecisionItem => ({ id: d.id, date: d.date, kind: d.kind, decision: d.decision, accountable: d.accountable })
+const item = (d: Decision): DecisionItem => ({ id: d.id, date: d.date, kind: d.kind, decision: d.decision, why: d.why, accountable: d.accountable })
 
 // The dim second line of a decision row.
 export const decisionMeta = (d: DecisionItem) => [d.date, d.kind, `Accountable: ${d.accountable}`].filter(Boolean).join(' · ')
@@ -150,4 +150,22 @@ export function previewText(text: string): string {
   const body = text.replace(/^---\n[\s\S]*?\n---\n+/, '')
 
   return body.length > PREVIEW_MAX ? `${body.slice(0, PREVIEW_MAX)}\n\n_… cut at ${PREVIEW_MAX} characters._` : body
+}
+
+const cell = (v: string) => v.replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|')
+
+// Current decisions as a markdown table, newest first; unratified lead calls flagged in the ID cell.
+export function decisionsTable(decisions: DecisionItem[], unratified: ReadonlySet<string>): string {
+  const rows = decisions.map(d => `| **${d.id}**${unratified.has(d.id) ? ' ⚑' : ''} | ${cell(d.decision)} | ${cell(d.accountable)} | ${d.date} |`)
+
+  return ['| ID | Decision | Accountable | Date |', '|---|---|---|---|', ...rows].join('\n')
+}
+
+// What Challenge submits to the lead: the call and its recorded reason, and a request for the context behind it.
+export function challengePrompt(d: DecisionItem): string {
+  return [
+    `I want to challenge ${d.id}, your unratified lead call: "${d.decision}"`,
+    `Recorded why: ${d.why || 'none'}${d.kind ? ` (${d.kind})` : ''}, ${d.date}.`,
+    'Before I decide, lay out the context: what led to the call, the options you weighed, and what already depends on it. Then ask me what I would change. Do not ratify or supersede it until I answer.',
+  ].join('\n')
 }
