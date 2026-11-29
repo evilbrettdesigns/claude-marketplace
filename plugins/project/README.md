@@ -119,7 +119,7 @@ The plugin's hooks module draws these. Each one shows only in a session bound to
 - **Band** (`band`, with the review in `ratify-row`). One row above the prompt on every surface.
   On the left, the session's role (`LEAD`, `SUB` or `CHILD`) and the ledger's slug, which links to
   the lead outside the desktop app. On the right, a child's state, or for a lead, only while calls
-  are unratified: how many, and two small buttons. **✓ All** ratifies each by the name in `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
+  are unratified: how many, and two buttons. **✓ All** ratifies each by the name in `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
   with the decision, its recorded reason, its kind, who is accountable, its date and the decision it
   replaces. **Ratify** ratifies it; **Challenge** sends it to the lead, as the pane's ⨉ does, and
   ends the review; an answer typed under Other goes to the lead as your note on that call. The

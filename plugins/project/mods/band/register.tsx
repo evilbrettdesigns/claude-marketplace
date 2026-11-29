@@ -36,13 +36,8 @@ export const register: Register = on => {
           ) : waiting.length > 0 && ledger ? (
             <Box gap={1} alignItems="center" flexShrink={0}>
               <Text size="caption" dimColor>{unratifiedLabel(waiting.length)}</Text>
-              {/* A caption-size Text child draws the button smaller; the label names the control and the press lands anywhere on it. */}
-              <Button key="band:ratify-all" label="✓ All" variant="primary" onPress={() => ratifyAll($, ledger.slug, waiting)}>
-                <Text size="caption">✓ All</Text>
-              </Button>
-              <Button key="band:review" label="Review" onPress={() => review($, ledger.slug, waiting, ledger.replaced)}>
-                <Text size="caption">Review</Text>
-              </Button>
+              <Button key="band:ratify-all" label="✓ All" variant="primary" onPress={() => ratifyAll($, ledger.slug, waiting)} />
+              <Button key="band:review" label="Review" onPress={() => review($, ledger.slug, waiting, ledger.replaced)} />
             </Box>
           ) : null}
         </Box>
