@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Leads coordinate: a session listed in a ledger's leads (and its subagents, which share its session_id) may not
+# Two policies. In a /project:ask turn (ask-policy.sh) any session reads only, deny by default.
+# Otherwise leads coordinate: a session listed in a ledger's leads (and its subagents, which share its session_id) may not
 # edit outside the ledger and its own notes, commit, push or open a PR while the ledger has a purity-guard marker.
 # Lookups are not blocked; the standing rules send them to lead-runner. This is a guard rail, not a sandbox:
 # writes through other Bash routes (bash -c, make, scripts) are not caught.
@@ -8,6 +9,8 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/ledger.sh"
+. "$here/ask-policy.sh"
+ASK_HOOKS="$here"
 
 DELEGATE_MSG="This session is a project lead, and leads coordinate rather than build. Delegate this to a child session (start_session with a brief) and let the child edit, commit and open the PR. Writes stay allowed in the ledger root, .claude/plans/, the session scratchpad and the memory directory. \`ledger.sh leave\` turns this guard off."
 
@@ -46,31 +49,40 @@ write_allowed() { # <normalized path> <session_id>
   return 1
 }
 
-# True when one command segment runs git commit, git push, or opens a PR with a code host's CLI
-# (gh pr create for GitHub, glab mr create for GitLab).
-segment_forbidden() {
-  local -a w=()
+# Splits one command segment into SEG_W and sets SEG_I to its command word, past redirections,
+# assignments, keywords and wrappers. Globals, because bash 3.2 has no namerefs.
+segment_words() {
+  SEG_W=()
   local word
   # xargs does shell quote removal, so a quoted argument stays one word.
-  while IFS= read -r word; do w+=("$word"); done < <(xargs printf '%s\n' <<<"$1" 2>/dev/null)
-  [ "${#w[@]}" -gt 0 ] || read -r -a w <<<"${1//[\"\'\\]/}" || true
-  local i=0 n=${#w[@]}
-  # Skip redirections, assignments, keywords and wrappers to reach the command word.
+  while IFS= read -r word; do SEG_W+=("$word"); done < <(xargs printf '%s\n' <<<"$1" 2>/dev/null)
+  [ "${#SEG_W[@]}" -gt 0 ] || read -r -a SEG_W <<<"${1//[\"\'\\]/}" || true
+  local i=0 n=${#SEG_W[@]}
   while [ "$i" -lt "$n" ]; do
-    if [[ "${w[$i]}" =~ ^[0-9]*[\<\>]+$ ]]; then
+    if [[ "${SEG_W[$i]}" =~ ^[0-9]*[\<\>]+$ ]]; then
       i=$((i + 2))
-    elif [[ "${w[$i]}" =~ ^[0-9]*[\<\>] || "${w[$i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= || "${w[$i]}" =~ ^(if|then|else|elif|do|while|until|!|time|nohup|exec)$ ]]; then
+    elif [[ "${SEG_W[$i]}" =~ ^[0-9]*[\<\>] || "${SEG_W[$i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= || "${SEG_W[$i]}" =~ ^(if|then|else|elif|do|while|until|!|time|nohup|exec)$ ]]; then
       i=$((i + 1))
-    elif [[ "${w[$i]}" =~ ^(env|command|sudo)$ ]]; then
+    elif [[ "${SEG_W[$i]}" =~ ^(env|command|sudo)$ ]]; then
       i=$((i + 1))
-      while [ "$i" -lt "$n" ] && [[ "${w[$i]}" == -* ]]; do
-        [[ "${w[$i]}" =~ ^(-u|-C|-g)$ ]] && i=$((i + 1))
+      while [ "$i" -lt "$n" ] && [[ "${SEG_W[$i]}" == -* ]]; do
+        [[ "${SEG_W[$i]}" =~ ^(-u|-C|-g)$ ]] && i=$((i + 1))
         i=$((i + 1))
       done
     else
       break
     fi
   done
+  SEG_I=$i
+}
+
+# True when one command segment runs git commit, git push, or opens a PR with a code host's CLI
+# (gh pr create for GitHub, glab mr create for GitLab).
+segment_forbidden() {
+  segment_words "$1"
+  [ "${#SEG_W[@]}" -gt 0 ] || return 1
+  local -a w=("${SEG_W[@]}")
+  local i=$SEG_I n=${#SEG_W[@]}
   [ "$i" -lt "$n" ] || return 1
   local cmd="${w[$i]##*/}" opts
   cmd="${cmd//\\/}"
@@ -105,12 +117,25 @@ bash_forbidden() {
 input=$(cat)
 session_id=$(jq -r '.session_id // empty' <<<"$input" 2>/dev/null) || exit 0
 [[ "$session_id" =~ ^[A-Za-z0-9-]+$ ]] || exit 0
+tool=$(jq -r '.tool_name // empty' <<<"$input")
+
+# A /project:ask turn reads only, in any session; ask-mode.sh marks it from the prompt, and the
+# Skill tool marks it here when the skill is invoked that way.
+if [ "$tool" = Skill ] && [[ "$(jq -r '.tool_input.skill // empty' <<<"$input")" =~ ^(project:)?ask$ ]]; then
+  ask_mark "$session_id"
+  exit 0
+fi
+if [ -f "$(ask_marker "$session_id")" ]; then
+  ask_allowed "$input" || deny "$ASK_MSG"
+  exit 0
+fi
+
 # Cheap pre-check: this hook runs on every tool call in every session.
 grep -qs "^$session_id"$'\t' "$(ledger_root)"/*/leads || exit 0
 slug=$(ledger_slug_for_session "$session_id") || exit 0
 [ -f "$(ledger_root)/$slug/purity-guard" ] || exit 0
 
-case "$(jq -r '.tool_name // empty' <<<"$input")" in
+case "$tool" in
   Edit | MultiEdit | Write | NotebookEdit)
     target=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input")
     [ -n "$target" ] || exit 0
