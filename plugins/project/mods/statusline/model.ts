@@ -68,5 +68,5 @@ export function lineFor(
 // The role as every surface names it: LEAD, SUB or CHILD.
 export const roleName = (l: Line) => (l.kind === 'child' ? 'CHILD' : l.role === 'sub-lead' ? 'SUB' : 'LEAD')
 
-// The engine's own mode labels, joined as it joins them.
-export const modeLabel = (modes: readonly string[]) => modes.filter(Boolean).join(' & ')
+// The status line: the role, the ledger's slug, and a child's state.
+export const statusText = (l: Line) => [roleName(l), l.slug, l.kind === 'child' ? l.state : ''].filter(Boolean).join(' · ')

@@ -115,12 +115,8 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
 
 The plugin's hooks module draws these. Each one shows only in a session bound to a ledger.
 
-- **Role label** (`statusline`). The session's role in its ledger: `LEAD`, `SUB` or `CHILD`. The
-  `roleLabel` option picks where it shows on the terminal and the desktop Code tab: `beside` (the
-  default) is a small cell to the right of the prompt holding the role alone; `mode` adds it to the
-  footer's mode labels, as in `auto | LEAD`; `band` is the row above the prompt with the slug, a
-  link to the lead outside the desktop app, and a child's state. Mobile and VS Code have neither
-  the cell nor the mode labels, so there the band row shows whatever the option says.
+- **Role label** (`statusline`). The session's role in its ledger, pinned as the plugin's status
+  line under the prompt on every surface: `LEAD · slug`, `SUB · slug`, or `CHILD · slug · state`.
 - **Ratify row** (`ratify-row`). A row above the prompt that shows only while a lead call is
   unratified: how many, their IDs, and two buttons. **Ratify all** ratifies each by the name in
   `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
@@ -248,7 +244,6 @@ Set under the `project@gtibrett` key in plugin options:
 | `ledgerPublishParent` | empty | Page or folder the published ledger goes under (a Notion page URL for `notion`); empty publishes nowhere but disk |
 | `consultChannels` | empty | Comma-separated channels to consult people in, in order (for example `comment,#project,dm`) |
 | `childAlerts` | on | Notify the primary lead when a child turns blocked or done |
-| `roleLabel` | `beside` | Where the role shows on the terminal and desktop: `beside`, `mode` or `band` |
 
 A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config [key]` prints them.
 
@@ -272,9 +267,8 @@ bash plugins/project/hooks/tests/ask-mode.test.sh
 ## Changelog
 
 - **2.3.0** — More of the interface carries the project.
-  - The role moves out of the band: by default a cell beside the prompt shows `LEAD`, `SUB` or
-    `CHILD`, and `roleLabel: mode` shows it in the footer as `auto | LEAD` instead. `band` keeps
-    the 2.2 row. Mobile and VS Code keep the row.
+  - The role moves out of the band into the plugin's status line under the prompt
+    (`LEAD · slug`), which the desktop app draws too.
   - A ratify row above the prompt while lead calls are unratified, with Ratify all and a Review
     that asks one AskUserQuestion per call. Skipping one (the dialog's Skip button) leaves it
     unratified; a new standing rule says a skip is never consent, and the rules cap is now 4000.

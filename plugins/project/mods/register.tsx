@@ -4,7 +4,7 @@ import { check as checkAlerts, register as childAlerts, start as startAlerts } f
 import { refresh as refreshPane, register as ledgerPane } from './ledger-pane/register'
 import { register as memoryMenu } from './memory-menu/register'
 import { register as ratifyRow } from './ratify-row/register'
-import { refresh as refreshLine, register as statusline } from './statusline/register'
+import { refresh as refreshLine } from './statusline/register'
 
 // The engine loads one module per plugin and takes one unmatched hook per event, so the load and turn-end hooks live here
 // and call each mod's refresh; each mod registers the rest of its own hooks.
@@ -32,10 +32,8 @@ export const register: Register = (on, options) => {
     return result
   })
 
-  // The band draws the ratify row above the role row; each passes to the next when it has nothing to show.
   ledgerPane(on, options)
   ratifyRow(on, options)
-  statusline(on, options)
   memoryMenu(on, options)
   childAlerts(on, options)
 }

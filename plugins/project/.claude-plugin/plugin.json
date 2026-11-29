@@ -39,17 +39,6 @@
       "title": "Child alerts",
       "description": "Raise a native notification in the primary lead when a child turns blocked (waiting on you) or done. A click on it opens the lead session.",
       "default": true
-    },
-    "roleLabel": {
-      "type": "string",
-      "title": "Role label",
-      "description": "Where the session's role (LEAD, SUB or CHILD) shows on the terminal and desktop: beside puts it in a cell beside the prompt; mode adds it to the footer's mode labels as auto | LEAD; band keeps the row above the prompt. Mobile and VS Code always use the band.",
-      "default": "beside",
-      "options": [
-        "beside",
-        "mode",
-        "band"
-      ]
     }
   },
   "types": "./types/index.d.ts"
