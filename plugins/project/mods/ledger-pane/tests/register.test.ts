@@ -31,7 +31,7 @@ describe('ledger pane drawing', () => {
 
   let runs: string[][] = []
 
-  async function mount(...[$, on, surface = 'terminal']: [...Parameters<TestBody>, ('terminal' | 'desktop')?]) {
+  async function mount(...[$, on, surface = 'terminal', pane = 'ledger']: [...Parameters<TestBody>, ('terminal' | 'desktop')?, string?]) {
     mock.clock(on)
     runs = []
     on('session.id', () => ({ value: SID }) as never)
@@ -51,12 +51,12 @@ describe('ledger pane drawing', () => {
     })
     await $.session.start({ cwd: '/w' } as never)
 
-    return $.ui.mount({ plugin: 'project', surface, component: 'Pane', requestId: 'ledger', props: {} } as never)
+    return $.ui.mount({ plugin: 'project', surface, component: 'Pane', requestId: pane, props: {} } as never)
   }
 
   test('children tab groups by state, Done starts collapsed and opens on a press', async ($, on) => {
     const ui = await mount($, on)
-    expect(await ui.find({ type: 'Button', text: /Children · 2/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', text: /Children · 2/ })).toBeFalsy()
     expect(await ui.find({ type: 'Button', text: /Waiting on you/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: /\[Build the importer\]\(claude:\/\/claude.ai\/epitaxy\/local_a\)/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: /Write docs/ })).toBeFalsy()
@@ -66,8 +66,7 @@ describe('ledger pane drawing', () => {
   })
 
   test('context tab shows unratified calls, open questions and the guard', async ($, on) => {
-    const ui = await mount($, on)
-    await ui.press({ key: 'tab:context' })
+    const ui = await mount($, on, 'terminal', 'ledger-context')
     expect(await ui.find({ type: 'Button', text: /Unratified lead calls/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '**Q1** Ship Friday?' })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: /guard on/ })).toBeTruthy()
@@ -77,8 +76,7 @@ describe('ledger pane drawing', () => {
   })
 
   test('on the desktop, groups collapse on a press, rows carry icons and files are file links', async ($, on) => {
-    const ui = await mount($, on, 'desktop')
-    await ui.press({ key: 'tab:context' })
+    const ui = await mount($, on, 'desktop', 'ledger-context')
     expect(await ui.find({ type: 'Svg' })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[LEDGER.md](file:///ledgers/demo/LEDGER.md)' })).toBeTruthy()
     await ui.press({ key: 'file:memory/gotchas.md', link: { href: 'file:///ledgers/demo/memory/gotchas.md' } })
@@ -89,9 +87,10 @@ describe('ledger pane drawing', () => {
     expect(await ui.find({ type: 'Button', text: /▸  Memory · 3/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: /^\| ID \| Decision \| Accountable \| Date \|/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[LEDGER.md](file:///ledgers/demo/LEDGER.md)' })).toBeFalsy()
-    await ui.press({ key: 'tab:children' })
-    expect(await ui.find({ type: 'Text', text: 'Build the importer' })).toBeTruthy()
     await ui.unmount()
+    const kids = await $.ui.mount({ plugin: 'project', surface: 'desktop', component: 'Pane', requestId: 'ledger', props: {} } as never)
+    expect(await kids.find({ type: 'Text', text: 'Build the importer' })).toBeTruthy()
+    await kids.unmount()
   })
 
   test('Ratify runs ledger.sh ratify as the lead; Challenge submits the call to the lead', async ($, on) => {
@@ -102,8 +101,7 @@ describe('ledger pane drawing', () => {
       return { drop: 'test' } as never
     })
     on('ui.toast', () => ({ value: undefined }) as never)
-    const ui = await mount($, on, 'desktop')
-    await ui.press({ key: 'tab:context' })
+    const ui = await mount($, on, 'desktop', 'ledger-context')
     await ui.press({ key: 'ratify:D1' })
     expect(runs).toContainEqual(['bash', '/plugin/hooks/ledger.sh', 'ratify', 'demo', 'D1', '--by', 'Robin'])
     await ui.press({ key: 'file:DECISIONS.md', link: { href: 'file:///ledgers/demo/DECISIONS.md' } })
