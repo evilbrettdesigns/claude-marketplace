@@ -125,9 +125,11 @@ The plugin's hooks module draws these. Each one shows only in a session bound to
   unratified: how many, their IDs, and two buttons. **Ratify all** ratifies each by the name in
   `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
   with the decision, its recorded reason, its kind, who is accountable, its date and the decision it
-  replaces. **Ratify** ratifies it; **Skip** leaves it for later; **Challenge** sends it to the lead,
-  as the pane's ⨉ does, and ends the review; an answer typed under Other goes to the lead as your
-  note on that call. Closing the dialog ends the review.
+  replaces. **Ratify** ratifies it; **Challenge** sends it to the lead, as the pane's ⨉ does, and
+  ends the review; an answer typed under Other goes to the lead as your note on that call. The
+  dialog's own **Skip** button (or closing it) leaves the call unratified for you to come back to
+  and moves to the next one. A skip is never consent: nothing is sent to the lead, the question
+  says so, and a standing rule tells the lead not to decide a call you skipped.
 - **Right-click to memory** (`memory-menu`). In the desktop app, right-click selected text in a
   lead session for **Record as decision**, **Save as gotcha** or **Save as requirement**. The pick
   hands the quote to the lead, which records it with `ledger.sh decide` or adds a bullet to
@@ -164,7 +166,7 @@ imports a decision from an older log under its original number.
 
 For a bound lead, a SessionStart hook injects `hooks/lead-rules.md` on startup, resume and
 compaction, as its own context so it never competes with the ledger for space (cap
-`PROJECT_LEDGER_RULES_MAX`, default 3600 characters). The rules: stay pure and delegate building;
+`PROJECT_LEDGER_RULES_MAX`, default 4000 characters). The rules: stay pure and delegate building;
 send lookups to `lead-runner`; run `project-planner` for planning-heavy turns; delegates never
 record decisions; record requirements, gotchas and references in memory the turn they are learned;
 watch each child's PR with auto-fix off and leave auto-fix to the child; every question to the user follows the
@@ -274,7 +276,8 @@ bash plugins/project/hooks/tests/ask-mode.test.sh
     `CHILD`, and `roleLabel: mode` shows it in the footer as `auto | LEAD` instead. `band` keeps
     the 2.2 row. Mobile and VS Code keep the row.
   - A ratify row above the prompt while lead calls are unratified, with Ratify all and a Review
-    that asks one AskUserQuestion per call.
+    that asks one AskUserQuestion per call. Skipping one (the dialog's Skip button) leaves it
+    unratified; a new standing rule says a skip is never consent, and the rules cap is now 4000.
   - Right-click rows in the desktop app record selected text as a decision, gotcha or requirement.
   - Child alerts: a native notification in the primary lead when a child turns blocked or done,
     with a `childAlerts` option to turn them off.

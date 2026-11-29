@@ -2,7 +2,6 @@ import type { LedgerDecision } from '../../types'
 
 export const RATIFY = 'Ratify'
 export const CHALLENGE = 'Challenge'
-export const SKIP = 'Skip'
 
 // The row's summary: how many calls wait, and their IDs (at most four, then a count).
 export function rowSummary(unratified: readonly LedgerDecision[]): { title: string; ids: string } {
@@ -24,6 +23,7 @@ export function reviewQuestion(d: LedgerDecision, replaced: string | undefined, 
     `${meta.charAt(0).toUpperCase()}${meta.slice(1)}.`,
   ]
   if (d.supersedes) lines.push(`Replaces ${d.supersedes}${replaced ? `: ${oneLine(replaced)}` : ''}.`)
+  lines.push(`Skipping leaves ${d.id} unratified for the user to decide later; the lead must not decide it.`)
   lines.push(`Ratify ${d.id}?`)
 
   return lines.join('\n')
@@ -32,10 +32,11 @@ export function reviewQuestion(d: LedgerDecision, replaced: string | undefined, 
 export type ReviewAnswer = { kind: 'ratify' } | { kind: 'challenge' } | { kind: 'skip' } | { kind: 'note'; text: string }
 
 // The dialog answers with a label, or the text typed under Other: that text is a note for the lead about this call.
-export function readAnswer(answer: string): ReviewAnswer {
+// No answer (the dialog's own Skip button) leaves the call unratified for the person to come back to.
+export function readAnswer(answer: string | undefined): ReviewAnswer {
   if (answer === RATIFY) return { kind: 'ratify' }
   if (answer === CHALLENGE) return { kind: 'challenge' }
-  if (answer === SKIP || !answer.trim()) return { kind: 'skip' }
+  if (!answer?.trim() || /^skip(ped)?$/i.test(answer.trim())) return { kind: 'skip' }
 
   return { kind: 'note', text: answer.trim() }
 }

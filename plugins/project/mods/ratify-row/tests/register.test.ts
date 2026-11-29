@@ -13,13 +13,15 @@ describe('ratify row model', () => {
   test('a review question carries the call, its why, kind, owner, date and what it replaces', () => {
     const q = reviewQuestion(d, 'Use the new tax API.', 0, 2)
     for (const part of ['D14 (1 of 2): Keep the legacy tax API.', 'Why: Phase 3 replaces it.', 'Architecture call', 'accountable: lead', 'recorded 2026-11-27', 'Replaces D9: Use the new tax API.']) expect(q).toContain(part)
+    expect(q).toContain('Skipping leaves D14 unratified for the user to decide later; the lead must not decide it.')
     expect(q.endsWith('Ratify D14?')).toBe(true)
   })
 
   test('answers map to ratify, challenge, skip, or a typed note', () => {
     expect(readAnswer('Ratify')).toEqual({ kind: 'ratify' })
     expect(readAnswer('Challenge')).toEqual({ kind: 'challenge' })
-    expect(readAnswer('Skip')).toEqual({ kind: 'skip' })
+    expect(readAnswer('')).toEqual({ kind: 'skip' })
+    expect(readAnswer(undefined)).toEqual({ kind: 'skip' })
     expect(readAnswer(' only for EU ')).toEqual({ kind: 'note', text: 'only for EU' })
   })
 
@@ -94,10 +96,12 @@ describe('ratify row', () => {
     await ui.unmount()
   })
 
-  test('Review asks one question per call and acts on each answer', async ($, on) => {
-    const ui = await stage($, on, D('D1') + D('D2') + D('D3'), ['Ratify', 'Skip', 'Ratify'])
+  test('Review asks one question per call, offers no Skip option, and a skip sends nothing', async ($, on) => {
+    const ui = await stage($, on, D('D1') + D('D2') + D('D3'), ['Ratify', '', 'Ratify'])
     await ui.press({ key: 'ratify-row:review' })
     expect(asked.map(q => q.header)).toEqual(['D1', 'D2', 'D3'])
+    expect(asked.every(q => !(q as unknown as { options: { label: string }[] }).options.some(o => /skip/i.test(o.label)))).toBe(true)
+    expect(prompts).toEqual([])
     expect(asked[0]!.question).toContain('Why: Reason D1.')
     expect(runs.filter(r => r[2] === 'ratify').map(r => r[4])).toEqual(['D1', 'D3'])
     await ui.unmount()
@@ -112,11 +116,12 @@ describe('ratify row', () => {
     await ui.unmount()
   })
 
-  test('a dismissed question ends the review with nothing ratified', async ($, on) => {
+  test('a dismissed question leaves that call unratified, sends the lead nothing, and moves on', async ($, on) => {
     const ui = await stage($, on, D('D1') + D('D2'), [])
     await ui.press({ key: 'ratify-row:review' })
-    expect(asked).toHaveLength(1)
+    expect(asked).toHaveLength(2)
     expect(runs.some(r => r[2] === 'ratify')).toBe(false)
+    expect(prompts).toEqual([])
     await ui.unmount()
   })
 })

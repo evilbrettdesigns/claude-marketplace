@@ -4,7 +4,7 @@ import type { EngineInterface as Engine, Register } from 'claude-code'
 import { ratifyDecision } from '../ledger-pane/actions'
 import { challengePrompt } from '../ledger-pane/model'
 import { refresh } from '../ledger-pane/register'
-import { CHALLENGE, RATIFY, SKIP, notePrompt, readAnswer, reviewQuestion, rowSummary } from './model'
+import { CHALLENGE, RATIFY, notePrompt, readAnswer, reviewQuestion, rowSummary } from './model'
 import type { LedgerDecision, LedgerView } from '../../types'
 
 // The ledger pane's value (it owns and writes it).
@@ -12,18 +12,19 @@ const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as Led
 
 let reviewing = false
 
-// Walks the unratified calls one AskUserQuestion at a time. A dismissed dialog ends the review;
-// Challenge or a typed note hands that call to the lead and ends it, so the conversation can take it up.
+// Walks the unratified calls one AskUserQuestion at a time. The dialog's own Skip button (no answer, or a
+// dismissed dialog) leaves that call unratified for the person and moves on; nothing reaches the lead for it.
+// Challenge or a typed note hands that call to the lead and ends the review, so the conversation can take it up.
 export async function review($: Engine, slug: string, unratified: readonly LedgerDecision[], replaced: Readonly<Record<string, string>>): Promise<void> {
   if (reviewing) return
   reviewing = true
   try {
     for (const [i, d] of unratified.entries()) {
-      let answer: string
+      let answer: string | undefined
       try {
-        answer = await $.ui.ask(reviewQuestion(d, replaced[d.supersedes], i, unratified.length), { header: d.id, options: [RATIFY, CHALLENGE, SKIP] })
+        answer = await $.ui.ask(reviewQuestion(d, replaced[d.supersedes], i, unratified.length), { header: d.id, options: [RATIFY, CHALLENGE] })
       } catch {
-        break
+        answer = undefined
       }
       const a = readAnswer(answer)
       if (a.kind === 'ratify') await ratifyDecision($, slug, d)
