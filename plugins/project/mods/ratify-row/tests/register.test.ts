@@ -81,7 +81,7 @@ describe('ratify row', () => {
 
   test('no unratified calls, no row', async ($, on) => {
     const ui = await stage($, on, '{"id":"D1","date":"d","kind":"","decision":"a","why":"b","accountable":"Robin","supersedes":""}\n', [])
-    expect(await ui.find({ type: 'Text', text: 'demo | LEAD' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: 'LEAD' })).toBeTruthy()
     expect(await ui.find({ type: 'Button', text: 'Review' })).toBeFalsy()
     expect(await ui.find({ type: 'Text', text: /unratified/ })).toBeFalsy()
     await ui.unmount()
@@ -89,7 +89,7 @@ describe('ratify row', () => {
 
   test('Ratify all ratifies every unratified call', async ($, on) => {
     const ui = await stage($, on, D('D1') + D('D2'), [])
-    expect(await ui.find({ type: 'Text', text: 'demo | LEAD' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: 'LEAD' })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: '2 unratified' })).toBeTruthy()
     expect(await ui.find({ type: 'Button', text: '✓ All' })).toBeTruthy()
     await ui.press({ key: 'band:ratify-all' })

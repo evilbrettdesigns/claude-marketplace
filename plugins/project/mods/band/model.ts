@@ -67,6 +67,3 @@ export function lineFor(
 
 // The role as every surface names it: LEAD, SUB or CHILD.
 export const roleName = (l: Line) => (l.kind === 'child' ? 'CHILD' : l.role === 'sub-lead' ? 'SUB' : 'LEAD')
-
-// The band's left side: `slug | ROLE`, a child's state after its role.
-export const bandLabel = (l: Line) => `${l.slug} | ${roleName(l)}${l.kind === 'child' && l.state ? ` · ${l.state}` : ''}`

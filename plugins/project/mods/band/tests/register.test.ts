@@ -26,11 +26,12 @@ function stage(on: On, files: Record<string, string>, host: string) {
 
 describe('band', () => {
   for (const surface of ['terminal', 'desktop', 'mobile'] as const) {
-    test(`a lead sees slug | LEAD on the ${surface}, with no buttons while nothing is unratified`, async ($, on) => {
+    test(`a lead sees LEAD then its slug on the ${surface}, with no buttons while nothing is unratified`, async ($, on) => {
       stage(on, { [`${ROOT}/demo/leads`]: `${SID}\tlocal_l\tlead\tdemo\n` }, 'local_l')
       await $.session.start({ cwd: '/w' } as never)
       const ui = await $.ui.mount({ ...BAND, surface } as never)
-      expect(await ui.find({ type: 'Text', text: 'demo | LEAD' })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: 'LEAD' })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: 'demo' })).toBeTruthy()
       expect(await ui.find({ type: 'Button' })).toBeFalsy()
       await ui.unmount()
     })
@@ -40,7 +41,8 @@ describe('band', () => {
     stage(on, { [`${ROOT}/demo/leads`]: `boss-sid\tlocal_boss\tlead\tboss\n${SID}\tlocal_l\tlead\tdemo\tboss-sid\n` }, 'local_l')
     await $.session.start({ cwd: '/w' } as never)
     const ui = await $.ui.mount({ ...BAND, surface: 'terminal' } as never)
-    expect(await ui.find({ type: 'Text', text: 'demo | SUB' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: 'SUB' })).toBeTruthy()
+    expect((await ui.find({ type: 'Link' }))?.props?.href).toBe('claude://claude.ai/epitaxy/local_boss')
     await ui.unmount()
   })
 
@@ -48,7 +50,9 @@ describe('band', () => {
     stage(on, { [`${ROOT}/demo/leads`]: 'other\tlocal_boss\tlead\tdemo\n', [`${ROOT}/demo/children.tsv`]: '# h\nlocal_kid\tr\t\tb\t\topus\treview\n' }, 'local_kid')
     await $.session.start({ cwd: '/w' } as never)
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
-    expect(await ui.find({ type: 'Text', text: 'demo | CHILD · review' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: 'CHILD' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: 'review' })).toBeTruthy()
+    expect(await ui.find({ type: 'Link' })).toBeFalsy()
     await ui.unmount()
   })
 

@@ -3,35 +3,46 @@ import type { EngineInterface as Engine, Register } from 'claude-code'
 
 import { ratifyAll, review } from '../ratify-row/register'
 import { unratifiedLabel } from '../ratify-row/model'
-import { bandLabel, lineFor, parseChildren, parseLeads } from './model'
+import { SESSION_LINK, lineFor, parseChildren, parseLeads, roleName } from './model'
 import type { LedgerView, StatusLine } from '../../types'
 
 const line = atom({ plugin: 'project', key: 'statusLine' } as const, null as StatusLine | null, { shape: 'line-2' })
 // The ledger pane's value (it owns and writes it): the unratified calls.
 const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-6' })
 
-// One row above the prompt: `slug | ROLE` on the left; on the right, only while lead calls are unratified,
-// their count and two buttons. Button labels stay plain strings: styled text inside a Button can swallow the click.
+// One row above the prompt: the role (dim, bold) then the slug on the left, the slug linking to the lead outside the
+// desktop app; on the right, a child's state, or for a lead, only while calls are unratified, their count and two buttons.
 export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const current = await read($, line)
     if (!current || e.props.hasSurvey) return next(e)
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { Box, Button, Link, Text } = $.ui.resolve(e)
     const ledger = await read($, view)
     const waiting = ledger && ledger.slug === current.slug ? ledger.unratified : []
     const rest = await next(e)
+    const target = current.kind === 'child' ? current.leadDesktopId : current.parentDesktopId
+    // The desktop surface draws only https links, so there the slug stays plain text.
+    const slug = target && e.surface !== 'desktop' ? <Link href={`${SESSION_LINK}${target}`} label={`${current.slug} ↗`} /> : <Text>{current.slug}</Text>
 
     return (
-      <Box flexDirection="column">
-        <Box justifyContent="space-between" alignItems="center" gap={2} paddingX={1}>
-          <Text size="caption" bold dimColor wrap="truncate-end">
-            {bandLabel(current)}
-          </Text>
-          {waiting.length > 0 && ledger ? (
+      <Box flexDirection="column" paddingX={1}>
+        <Box justifyContent="space-between" gap={16} alignItems="center">
+          <Box gap={2} alignItems="center" flexShrink={1} minWidth={0}>
+            <Text size="caption" bold dimColor>{roleName(current)}</Text>
+            <Text size="caption">{slug}</Text>
+          </Box>
+          {current.kind === 'child' ? (
+            <Text size="caption" bold dimColor>{current.state}</Text>
+          ) : waiting.length > 0 && ledger ? (
             <Box gap={1} alignItems="center" flexShrink={0}>
               <Text size="caption" dimColor>{unratifiedLabel(waiting.length)}</Text>
-              <Button key="band:ratify-all" label="✓ All" variant="primary" onPress={() => ratifyAll($, ledger.slug, waiting)} />
-              <Button key="band:review" label="Review" onPress={() => review($, ledger.slug, waiting, ledger.replaced)} />
+              {/* A caption-size Text child draws the button smaller; the label names the control and the press lands anywhere on it. */}
+              <Button key="band:ratify-all" label="✓ All" variant="primary" onPress={() => ratifyAll($, ledger.slug, waiting)}>
+                <Text size="caption">✓ All</Text>
+              </Button>
+              <Button key="band:review" label="Review" onPress={() => review($, ledger.slug, waiting, ledger.replaced)}>
+                <Text size="caption">Review</Text>
+              </Button>
             </Box>
           ) : null}
         </Box>

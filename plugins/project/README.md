@@ -116,9 +116,9 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
 The plugin's hooks module draws these. Each one shows only in a session bound to a ledger.
 
 - **Band** (`band`, with the review in `ratify-row`). One row above the prompt on every surface.
-  On the left, the ledger and the session's role: `slug | LEAD`, `slug | SUB`, or
-  `slug | CHILD · state`. On the right, only while lead calls are unratified: how many, and two
-  buttons. **✓ All** ratifies each by the name in `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
+  On the left, the session's role (`LEAD`, `SUB` or `CHILD`) and the ledger's slug, which links to
+  the lead outside the desktop app. On the right, a child's state, or for a lead, only while calls
+  are unratified: how many, and two small buttons. **✓ All** ratifies each by the name in `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
   with the decision, its recorded reason, its kind, who is accountable, its date and the decision it
   replaces. **Ratify** ratifies it; **Challenge** sends it to the lead, as the pane's ⨉ does, and
   ends the review; an answer typed under Other goes to the lead as your note on that call. The
@@ -266,7 +266,7 @@ bash plugins/project/hooks/tests/ask-mode.test.sh
 ## Changelog
 
 - **2.3.0** — More of the interface carries the project.
-  - The band reads `slug | ROLE`, and while lead calls are unratified it adds their count, ✓ All
+  - The band keeps the role and slug, and while lead calls are unratified it adds their count, ✓ All
     and a Review
     that asks one AskUserQuestion per call. Skipping one (the dialog's Skip button) leaves it
     unratified; a new standing rule says a skip is never consent, and the rules cap is now 4000.
