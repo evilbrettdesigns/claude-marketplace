@@ -59,7 +59,7 @@ other=$(jq -c '.session_id = "99999999-0000-0000-0000-000000000000"' <<<"$payloa
 expect_count 0 "$(run_hooks "$utilities" SessionStart startup "$other" | grep -c 'not installed')" "utilities only: unbound session not warned"
 
 # 2. Both installed.
-printf '{"version":2,"plugins":{"project@evilbrettdesigns":[{"scope":"user"}],"utilities@evilbrettdesigns":[{"scope":"user"}]}}' \
+printf '{"version":2,"plugins":{"project@gtibrett":[{"scope":"user"}],"utilities@gtibrett":[{"scope":"user"}]}}' \
   >"$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
 start=$(run_hooks "$utilities" SessionStart startup "$payload"; run_hooks "$project_lead" SessionStart startup "$payload")
 expect_count 0 "$(grep -c 'not installed' <<<"$start")" "both: no warning"
@@ -91,6 +91,6 @@ CLAUDE_PLUGIN_OPTION_PUBLISHTARGET=notion CLAUDE_PLUGIN_OPTION_CONSULTCHANNELS="
 expect_count notion "$(bash "$project_lead/hooks/ledger.sh" config publishTarget)" "config: publishTarget"
 expect_count "comment,#proj" "$(bash "$project_lead/hooks/ledger.sh" config consultChannels)" "config: consultChannels"
 bash "$utilities/hooks/ledger.sh" decide demo-proj x y 2>"$tmp/shim.err" && fail "shim: exited 0" ||
-  { grep -q '/plugin install project@evilbrettdesigns' "$tmp/shim.err" && pass "shim: prints install instruction" || fail "shim: no instruction"; }
+  { grep -q '/plugin install project@gtibrett' "$tmp/shim.err" && pass "shim: prints install instruction" || fail "shim: no instruction"; }
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

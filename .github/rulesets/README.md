@@ -57,7 +57,7 @@ after) the repo goes public.
   plugin ships hooks or scripts.
 
 **Actions → General**
-- Actions permissions: "Allow evilbrettdesigns, and select non-evilbrettdesigns, actions" with
+- Actions permissions: "Allow gtibrett, and select non-gtibrett, actions" with
   "Allow actions created by GitHub" checked. Turn on "Require actions to be pinned to a
   full-length commit SHA".
 - Fork pull request workflows from outside collaborators: "Require approval for all

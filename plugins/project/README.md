@@ -43,15 +43,15 @@ compaction attempt. It is read-only and never fails on a missing dependency.
 ## Install and update
 
 ```bash
-claude plugin install project@evilbrettdesigns
+claude plugin install project@gtibrett
 ```
 
 To update, run all of these. The marketplace refresh is the step people miss; without it the
 update finds nothing new.
 
 ```bash
-claude plugin marketplace update evilbrettdesigns
-claude plugin update project@evilbrettdesigns
+claude plugin marketplace update gtibrett
+claude plugin update project@gtibrett
 ```
 
 Then restart Claude Code. A running session keeps the hooks and mods it started with.
@@ -215,7 +215,7 @@ value to `publishTarget`'s options. The auto-push hook and `ledger-publisher` pi
 
 ## Options
 
-Set under the `project@evilbrettdesigns` key in plugin options:
+Set under the `project@gtibrett` key in plugin options:
 
 | Option | Default | What it does |
 |---|---|---|
@@ -246,7 +246,7 @@ bash plugins/project/hooks/tests/lead-guard.test.sh
 ## Changelog
 
 - **1.18.0** — Tool agnostic. `lead-runner` uses whatever tracker, docs and code-host connectors or CLIs the session has (Linear, Jira, Notion, GitHub and GitLab are examples, not requirements). `gh` is optional: `status` reads PR state only for GitHub repositories when it is installed and lists other repositories under "Not checked"; `doctor` marks it optional. Child repos on other code hosts are recorded as `host/path`. `ledger-publisher` and the auto-push hook work for any non-disk `publishTarget` through its `publish-ledger-to-<target>` skill. The guard also denies `glab mr create` to leads.
-  Published in the `evilbrettdesigns` marketplace as `project`: skills, agents and install paths are `project:*` and `project@evilbrettdesigns` (formerly `project-lead`).
+  Published in the `gtibrett` marketplace as `project`: skills, agents and install paths are `project:*` and `project@gtibrett` (formerly `project-lead`).
 - **1.17.3** — The init skill's description drops angle brackets, which claude.ai's marketplace sync flagged as XML tags and stripped.
 - **1.17.2** — Quieter event replies. Leads and children stay silent on stale bot posts, pending checks and PRs still awaiting review or merge; newly mergeable PRs share one line; PRs are written as `repo[PR n]` links, not `owner/repo#n` with a title.
 - **1.17.1** — The statusline redraws after a compaction from a `session.compact` hook: `Compacting...` shows for any compaction (button, typed or automatic) and the count and red cue update from the engine's post-compaction size. Before, the button cleared its flag when `command.run` returned and re-read a stale `session.usage()`, so the old count stayed.

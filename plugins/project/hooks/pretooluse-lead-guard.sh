@@ -70,7 +70,7 @@ write_allowed() { # <normalized path> <session_id>
 # Install paths are matched by shape, not just $here: a session keeps the hook dir it started with,
 # so after an update the skill's newer cache path would otherwise be denied.
 is_trusted_ledger() {
-  local p="$1" cfg mkt=evilbrettdesigns seg='[A-Za-z0-9._-]+'
+  local p="$1" cfg mkt=gtibrett seg='[A-Za-z0-9._-]+'
   case "$p" in
     '${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh' | '$CLAUDE_PLUGIN_ROOT/hooks/ledger.sh' | "$here/ledger.sh") return 0 ;;
   esac
