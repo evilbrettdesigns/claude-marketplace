@@ -3,14 +3,14 @@ import type { EngineInterface as Engine, Register, RenderChildren } from 'claude
 
 import { ICONS, STATE_ICON } from './icons'
 import type { IconName } from './icons'
-import { DEFAULT_COLLAPSED, age, childLabel, currentDecisions, decisionMeta, fileLink, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
+import { DEFAULT_COLLAPSED, age, childLabel, currentDecisions, decisionMeta, fileLink, previewText, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
 import type { LedgerDecision, LedgerPaneUi, LedgerView } from '../../types'
 
 const PANE = 'ledger'
 const FILES = ['MEMORY.md', 'LEDGER.md', 'decisions.jsonl', 'children.tsv', 'leads', 'publish', 'purity-guard']
 const SESSION_LINK = 'claude://claude.ai/epitaxy/'
 const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-5' })
-const paneUi = atom({ plugin: 'project', key: 'ledgerPaneUi' } as const, { tab: 'children', collapsed: DEFAULT_COLLAPSED } as LedgerPaneUi, { shape: 'ui-1' })
+const paneUi = atom({ plugin: 'project', key: 'ledgerPaneUi' } as const, { tab: 'children', collapsed: DEFAULT_COLLAPSED, preview: null } as LedgerPaneUi, { shape: 'ui-2' })
 
 // The engine has no file-watch event, so the pane refreshes when something that can change the ledger happens:
 // load and turn end (hooked once in mods/register.tsx, since two mods cannot both hook them), a tool call that may write it, and the pane command. Nothing polls.
@@ -46,7 +46,8 @@ export const register: Register = on => {
 
   // Two tabs, as the Projects Threads and Context panes: children grouped by state, and the project's context.
   // A group's header is a Button that collapses it; the tab and the collapsed groups live in an atom.
-  // Links are markdown: the desktop draws only https: Links, while Markdown draws https: and file: links on every surface.
+  // Session links are markdown, since the desktop draws only https: Link elements. A memory file opens in the pane itself:
+  // the desktop refuses a file: link outside the session's folders, and the ledger lives under ~/.claude.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const els = $.ui.resolve(e)
     const { Box, Text, Button, Markdown } = els
@@ -54,7 +55,33 @@ export const register: Register = on => {
     if (!current) return <Text dimColor>No ledger bound to this session.</Text>
     const ui = await read($, paneUi)
     const now = await $.clock.now()
-    const setTab = (tab: LedgerPaneUi['tab']) => () => update($, paneUi, u => ({ ...u, tab }))
+    const setTab = (tab: LedgerPaneUi['tab']) => () => update($, paneUi, u => ({ ...u, tab, preview: null }))
+    const openFile = (title: string, path: string) => async () => {
+      const text = await $.fs.read(path).catch(() => `_Could not read ${path}._`)
+      await update($, paneUi, u => ({ ...u, preview: { title, path, text: previewText(text) } }))
+    }
+    // A link that opens its file in the pane; the markdown keeps it styled as a link.
+    const fileRow = (key: string, title: string, path: string) => (
+      <Markdown key={key} text={fileLink(title, path)} onLinkPress={openFile(title, path)} />
+    )
+
+    if (ui.preview) {
+      const p = ui.preview
+
+      return (
+        <Box flexDirection="column" gap={1}>
+          <Box gap={1} alignItems="center">
+            <Button key="preview:back" label="‹ Back" onPress={() => update($, paneUi, u => ({ ...u, preview: null }))} />
+            <Button key="preview:reload" label="Reload" dimColor onPress={openFile(p.title, p.path)} />
+            <Text bold>{p.title}</Text>
+          </Box>
+          <Text size="caption" dimColor wrap="truncate-middle">
+            {p.path}
+          </Text>
+          <Markdown text={p.text.trim() ? p.text : '_empty_'} />
+        </Box>
+      )
+    }
     const toggle = (name: string) => () =>
       update($, paneUi, u => ({ ...u, collapsed: u.collapsed.includes(name) ? u.collapsed.filter(n => n !== name) : [...u.collapsed, name] }))
 
@@ -119,7 +146,7 @@ export const register: Register = on => {
       <Box flexDirection="column" gap={1}>
         {group('Memory', current.memory.length, () =>
           current.memory.map(m =>
-            row(`m:${m.path}`, 'file', <Markdown text={fileLink(m.path.replace(/^memory\//, ''), `${current.dir}/${m.path}`)} />, [m.type, m.mtimeMs ? age(m.mtimeMs, now) : '', m.description].filter(Boolean).join(' · ')),
+            row(`m:${m.path}`, 'file', fileRow(`file:${m.path}`, m.path.replace(/^memory\//, ''), `${current.dir}/${m.path}`), [m.type, m.mtimeMs ? age(m.mtimeMs, now) : '', m.description].filter(Boolean).join(' · ')),
           ),
         )}
         {group('Unratified lead calls', current.unratified.length, () => current.unratified.map(d => decisionRow(d, true)))}
@@ -129,8 +156,11 @@ export const register: Register = on => {
           row(
             'ledger',
             'ledger',
-            <Markdown text={`${fileLink(current.slug, current.dir)}${current.publishedUrl ? ` · [Published page](${current.publishedUrl})` : ''}`} />,
-            `guard ${current.guard ? 'on' : 'off'} · ${current.publishedUrl ? 'published' : 'not published'} · updated ${age(current.mtimeMs, now)} ago`,
+            <Box gap={1}>
+              {fileRow('ledger:LEDGER.md', current.slug, `${current.dir}/LEDGER.md`)}
+              {current.publishedUrl ? <Markdown text={`· [Published page](${current.publishedUrl})`} /> : null}
+            </Box>,
+            `${current.dir} · guard ${current.guard ? 'on' : 'off'} · ${current.publishedUrl ? 'published' : 'not published'} · updated ${age(current.mtimeMs, now)} ago`,
           ),
         )}
       </Box>

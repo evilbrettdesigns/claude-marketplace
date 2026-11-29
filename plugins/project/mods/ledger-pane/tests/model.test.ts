@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { age, childLabel, decisionMeta, fileLink, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
+import { PREVIEW_MAX, age, childLabel, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
 
 const row = (id: string, accountable: string, extra: Record<string, string> = {}) =>
   JSON.stringify({ id, date: '2026-11-16', kind: '', decision: `${id}.`, why: 'x.', accountable, consulted: '', from: '', supersedes: '', ...extra })
@@ -74,5 +74,11 @@ describe('ledger pane model', () => {
 
   test('file links are file URLs, with spaces and parentheses escaped', () => {
     expect(fileLink('gotchas.md', '/Users/x/My Ledgers/demo (1)/memory/gotchas.md')).toBe('[gotchas.md](file:///Users/x/My%20Ledgers/demo%20%281%29/memory/gotchas.md)')
+  })
+
+  test('a preview drops frontmatter and caps its length', () => {
+    expect(previewText('---\nname: g\ntype: gotcha\n---\n\nBody.\n')).toBe('Body.\n')
+    expect(previewText('No frontmatter.')).toBe('No frontmatter.')
+    expect(previewText('x'.repeat(PREVIEW_MAX + 5))).toContain('cut at')
   })
 })

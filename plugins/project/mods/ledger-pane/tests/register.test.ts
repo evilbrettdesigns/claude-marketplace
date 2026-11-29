@@ -25,6 +25,7 @@ describe('ledger pane drawing', () => {
     [`${ROOT}/demo/children.tsv`]: '# session\trepo\tticket\tbranch\tpr\tmodel\tstate\ttitle\nlocal_a\to/r\tT-1\tb\t\tsonnet\twaiting\tBuild the importer\nlocal_b\to/r\tT-2\tb\t\thaiku\tdone\tWrite docs\n',
     [`${ROOT}/demo/decisions.jsonl`]: '{"id":"D1","date":"2026-11-16","kind":"","decision":"Use JSONL.","why":"x.","accountable":"lead","supersedes":""}\n',
     [`${ROOT}/demo/purity-guard`]: '',
+    [`${ROOT}/demo/memory/gotchas.md`]: '---\nname: gotchas\ndescription: Traps\ntype: gotcha\n---\n\n- The CI cache hides stale builds.\n',
     [`${ROOT}/demo/MEMORY.md`]: '# Project memory: demo\n\n- [LEDGER.md](LEDGER.md) (state): living state\n- [memory/gotchas.md](memory/gotchas.md) (gotcha): Traps\n',
   }
 
@@ -70,9 +71,13 @@ describe('ledger pane drawing', () => {
     await ui.press({ key: 'tab:context' })
     expect(await ui.find({ type: 'Svg' })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[LEDGER.md](file:///ledgers/demo/LEDGER.md)' })).toBeTruthy()
+    await ui.press({ key: 'file:memory/gotchas.md', link: { href: 'file:///ledgers/demo/memory/gotchas.md' } })
+    expect(await ui.find({ type: 'Markdown', text: /CI cache hides stale builds/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Markdown', text: /type: gotcha/ })).toBeFalsy()
+    await ui.press({ key: 'preview:back' })
     await ui.press({ key: 'group:Memory' })
     expect(await ui.find({ type: 'Button', text: /▸  Memory · 2/ })).toBeTruthy()
-    expect(await ui.find({ type: 'Markdown', text: /LEDGER.md/ })).toBeFalsy()
+    expect(await ui.find({ type: 'Markdown', text: '[LEDGER.md](file:///ledgers/demo/LEDGER.md)' })).toBeFalsy()
     await ui.press({ key: 'tab:children' })
     expect(await ui.find({ type: 'Text', text: 'Build the importer' })).toBeTruthy()
     await ui.unmount()

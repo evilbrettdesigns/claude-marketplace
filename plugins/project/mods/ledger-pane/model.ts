@@ -142,3 +142,12 @@ export function fileLink(label: string, path: string): string {
 
   return `[${safe}](${encodeURI(`file://${path}`).replace(/[()]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)})`
 }
+
+// A memory file as the preview shows it: frontmatter dropped, capped to what one drawing holds.
+export const PREVIEW_MAX = 60_000
+
+export function previewText(text: string): string {
+  const body = text.replace(/^---\n[\s\S]*?\n---\n+/, '')
+
+  return body.length > PREVIEW_MAX ? `${body.slice(0, PREVIEW_MAX)}\n\n_… cut at ${PREVIEW_MAX} characters._` : body
+}

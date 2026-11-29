@@ -18,7 +18,12 @@ export type LedgerView = {
 }
 
 // What the person toggled in the pane: the tab and the collapsed groups.
-export type LedgerPaneUi = { tab: 'children' | 'context'; collapsed: string[] }
+export type LedgerPaneUi = {
+  tab: 'children' | 'context'
+  collapsed: string[]
+  // A memory file read into the pane. The desktop refuses file: links outside the session's folders, and the ledger is under ~/.claude.
+  preview: { title: string; path: string; text: string } | null
+}
 
 export type StatusLine =
   | { kind: 'lead'; slug: string; role: 'lead' | 'sub-lead'; parentDesktopId: string | undefined }
