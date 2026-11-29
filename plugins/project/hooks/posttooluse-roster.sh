@@ -31,5 +31,5 @@ if [ -z "$repo" ]; then
   repo=$(git -C "${dir:-.}" remote get-url origin 2>/dev/null | sed -E 's#^[a-z+]+://##; s#^[^@/]+@##; s#:([^0-9])#/\1#; s#\.git$##; s#^github\.com/##')
 fi
 
-ledger_child_upsert "$slug" "$child" "$repo" "$ticket" "$(field branch_name)" "" "$(field model)" running >/dev/null 2>&1
+ledger_child_upsert "$slug" "$child" "$repo" "$ticket" "$(field branch_name)" "" "$(field model)" running "$title" >/dev/null 2>&1
 exit 0

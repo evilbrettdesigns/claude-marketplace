@@ -12,14 +12,15 @@ Model: <haiku|sonnet|opus|fable>. <For opus, required: why this needs opus. For 
 Effort: <low|medium|high>
 Permission mode: auto
 Shared notes folder: <absolute path, or none>
-Ledger: <absolute ledger path>. Read LEDGER.md first, then DECISIONS.md.
+Project memory: <absolute ledger path>. Read MEMORY.md first, then the files it lists that bear on your scope. Never write to it: send new facts (requirement, gotcha, decision) to the lead.
 Binding decisions: <D-numbers that bind this scope, e.g. D3, D7>
 Scope: <files or area this child owns>. Out of scope: <what to leave alone, and who owns it>.
 Done: <the bar, e.g. tests green, review run with real findings fixed>
 
-- First, record yourself: `bash "<plugin root>/hooks/ledger.sh" delegate <slug> "$CLAUDE_CODE_HOST_SESSION_ID" [repo] [ticket] [branch] [model]`
-  (the lead fills the slug and plugin root). A chip the user starts is not recorded by the lead's hooks.
-- Arm auto-fix right after opening the PR (`mcp__ccd_pr__set_monitor`, `auto_fix: true`).
+- First, record yourself: `bash "<plugin root>/hooks/ledger.sh" delegate <slug> "$CLAUDE_CODE_HOST_SESSION_ID" [repo] [ticket] [branch] [model] "<title>"`
+  (the lead fills the slug, plugin root and the chip's title). A chip the user starts is not recorded by the lead's hooks.
+- Arm auto-fix right after opening the PR (`mcp__ccd_pr__set_monitor`, `auto_fix: true`), then tell the
+  lead its URL. Auto-fix is yours: the lead only watches the PR, with auto-fix off.
 - Ask the lead first (`<lead session id>`). You may ask the user directly when compression would
   lose what matters; then report the answer to the lead. Never record decisions yourself.
 - Progress goes on the PR and the ticket, not in messages to the lead.

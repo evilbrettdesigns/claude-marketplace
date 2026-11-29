@@ -1,9 +1,10 @@
 # project
 
 Run a whole project by talking to one lead session. A ledger on disk (`~/.claude/ledgers/<slug>/`)
-holds every settled decision and the project state. The lead plans, decides and coordinates;
-child sessions build. Hooks re-inject the ledger and the lead's standing rules after every
-compaction, so the lead keeps its session id and never needs `/clear`.
+is the project's memory: one durable, shared record of requirements, decisions, gotchas and state,
+indexed by a `MEMORY.md` the way Claude indexes its own memory. The lead plans, decides and
+coordinates; child sessions build. Hooks inject the memory and the lead's standing rules on every
+start and compaction, so the lead keeps its session id and never needs `/clear`.
 
 It does not assume an issue tracker, docs tool or code host. Tickets, pages and PRs are read
 through whatever connectors or CLIs your sessions already have (Linear, Jira, Notion, Confluence,
@@ -25,24 +26,19 @@ Report problems as issues on this repository.
 - **The Claude desktop app.** Leads delegate through its sessions; the CLI alone is not supported.
 - **`jq`.** Decisions are stored as JSON, so `decide` fails without it, and every hook silently
   does nothing (no guard, no re-injection).
-- **Optional: `gh`, authenticated** (`gh auth login`), for GitHub repositories. `status` uses it
-  to fill PR state, checks and review in `STATUS.md`. Without it, or for repositories on another
-  code host, those columns stay empty and `STATUS.md` lists the repos under "Not checked";
-  `lead-runner` can look them up with whatever tool reaches that host.
 - **Optional: the plugin's mods enabled.** The `statusline` mod shows a session's role in its
   ledger above the prompt; the `ledger-pane` mod docks the ledger beside the chat. Both need
   Claude Code 2.1.287 or later.
 - **Optional: a connector for your publish target**, when `publishTarget` is not `disk` (the
   Notion connector for `notion`). Without it the publisher says so and asks you to enable it.
 
-`ledger.sh doctor [slug]` checks `jq` and `gh`, then per ledger: guard on or off, `LEDGER.md`
+`ledger.sh doctor [slug]` checks `jq`, then per ledger: guard on or off, `LEDGER.md`
 size against its injection share, the decision count, standing rules size and `children.tsv`.
 It is read-only and never fails on a missing dependency.
 
 ## Network calls
 
-None by the hooks or the CLI, except `ledger.sh status`, which runs `gh pr list` for each GitHub
-repository in `children.tsv` when `gh` is installed. Publishing to a target other than `disk`
+None by the hooks or the CLI. Publishing to a target other than `disk`
 goes through that target's connector (Notion for `notion`), only when you configure it.
 
 ## Install and update
@@ -90,26 +86,42 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
 - **delegate**. `/project:delegate <slug> <what the child builds>` proposes a child session as a
   chip (change model, effort and permission mode there, then start it) with the
   [brief template](references/brief-template.md) filled from the ledger.
-- **status**. Writes `STATUS.md` from `children.tsv` (PR state, checks, review, merged children
-  to archive, unratified decisions, unpublished decisions) and adds model, effort and state from
-  the session list. `STATUS.md` is generated and never injected.
+- **status**. Writes `STATUS.md` from `children.tsv` (children with title and state, done
+  children to archive, unratified decisions, unpublished decisions) and adds model, effort and
+  state from the session list. `STATUS.md` is generated and never injected. It reads no PR state:
+  the lead watches each child's PR with auto-fix off, so the app's CI pane tracks it, and
+  auto-fix stays with the child that opened the PR.
 - **archive** (lead only). `/project:archive [--dry-run]` archives children whose PRs are all
   merged or closed, skipping running children, children waiting on the user, and children with a
   stacked PR based on their branch.
-- **ledger** (typed by the user). Opens or closes the ledger pane beside the chat: `STATUS.md`,
-  unratified lead calls, the ten newest current decisions, the published-page link and
-  `LEDGER.md`. Without the mod, it opens `LEDGER.md` in the Files pane.
+- **ledger** (typed by the user). Opens or closes the ledger pane beside the chat. It has two
+  tabs, like the Threads and Context panes of Claude Projects, each made of collapsible groups
+  with counts. **Children**: Waiting on you, Working, Ready for review and Done (collapsed), then
+  sub-leads. Each row has a state icon, the child's title and a line with its ticket, model and
+  state; outside the desktop app the title links to the child's session.
+  **Context**: Memory (each file with its type and age), Unratified lead calls, Open questions
+  (from `LEDGER.md`, each with a stable ID such as Q3 that you can refer to), Current decisions as a table, and the ledger (its path, the guard and the
+  published page). Each unratified lead call has two buttons on the right: **✓** ratifies it
+  (`ledger.sh ratify`, by the name in `git config user.name`), and **⨉** challenges it by
+  sending the call and its recorded reason to the lead, which lays out the context and asks
+  what you would change. A memory file opens inside the pane, since the desktop app will not open files outside a
+  session's folders and the ledger lives under `~/.claude`. PR state is not shown: the app's CI pane tracks the PRs the lead watches. Without
+  the mod, it opens `MEMORY.md` in the Files pane.
 
 ## Ledger files
 
-See [ledger-files.md](references/ledger-files.md). In short: `LEDGER.md` is living state (under
-about 150 lines), `decisions.jsonl` is the append-only decision log and `DECISIONS.md` is
-rendered from it, `leads` and `children.tsv` are the rosters. `PROJECT_LEDGER_ROOT` moves the
+See [ledger-files.md](references/ledger-files.md). In short: `MEMORY.md` indexes the memory;
+`LEDGER.md` is the state file; `memory/` holds requirements, gotchas, reference (glossary and
+links) and any subject the lead adds, each with `name`, `description` and `type` frontmatter;
+`decisions.jsonl` is the append-only decision log and `DECISIONS.md` is rendered from it; `leads`
+and `children.tsv` are the rosters. Only leads write memory; children send facts to the lead. `PROJECT_LEDGER_ROOT` moves the
 ledger root.
 
 `ledger.sh` commands: `init`, `join`, `leave`, `delegate`, `which`, `decide`, `ratify`,
-`decisions [--current|--unratified|--all]`, `child`, `archived`, `publish`, `status`, `doctor`,
-`context`, `path`, `config`, `list`. `decide` and `ratify` refuse sessions not listed as leads;
+`decisions [--current|--unratified|--all]`, `child add|done|state`, `archived`, `publish`,
+`status`, `doctor`, `context`, `memory`, `path`, `config`, `list`. `memory` regenerates
+`MEMORY.md` and `DECISIONS.md`, re-seeds a missing typed file, and gives each open question in
+`LEDGER.md` without an ID the next `Q<n>` (IDs are never reused; `questions-seq` keeps the last). `decide` and `ratify` refuse sessions not listed as leads;
 `ratify` appends a line and never edits the original decision. `decide --id D<n> --date <date>`
 imports a decision from an older log under its original number.
 
@@ -117,9 +129,10 @@ imports a decision from an older log under its original number.
 
 For a bound lead, a SessionStart hook injects `hooks/lead-rules.md` on startup, resume and
 compaction, as its own context so it never competes with the ledger for space (cap
-`PROJECT_LEDGER_RULES_MAX`, default 3000 characters). The rules: stay pure and delegate building;
+`PROJECT_LEDGER_RULES_MAX`, default 3600 characters). The rules: stay pure and delegate building;
 send lookups to `lead-runner`; run `project-planner` for planning-heavy turns; delegates never
-record decisions; every question to the user follows the
+record decisions; record requirements, gotchas and references in memory the turn they are learned;
+watch each child's PR with auto-fix off and leave auto-fix to the child; every question to the user follows the
 [relay template](references/relay-template.md); record settled decisions the same turn; never
 suggest `/clear`; answer automated events with a silent ledger update, and post one line only when
 the user must act.
@@ -141,9 +154,13 @@ rules send them to `lead-runner` (Haiku, no file-edit tools) to keep the lead's 
 
 - **PreCompact** tells the summarizer the ledger holds settled facts, so the summary keeps only
   the live thread.
-- **SessionStart (compact)** re-injects `LEDGER.md` and the newest current decisions, capped at
-  `PROJECT_LEDGER_INJECT_MAX` characters (default 9000). `LEDGER.md` gets
-  `PROJECT_LEDGER_SHARE_PCT` of that (default 50%).
+- **SessionStart (startup, resume, compact)** injects a lead's memory: `MEMORY.md`, `LEDGER.md`,
+  `memory/requirements.md`, `memory/gotchas.md` and the newest current decisions, capped at
+  `PROJECT_LEDGER_INJECT_MAX` characters (default 12000). `LEDGER.md` gets
+  `PROJECT_LEDGER_SHARE_PCT` of that (default 40%), the index and memory files
+  `PROJECT_LEDGER_MEMORY_PCT` (default 25%), and decisions the rest. A child listed in
+  `children.tsv` (matched by `CLAUDE_CODE_HOST_SESSION_ID`) gets the index and where to send
+  new facts.
 
 ## Publishing
 
@@ -195,6 +212,22 @@ bash plugins/project/hooks/tests/lead-guard.test.sh
 
 ## Changelog
 
+- **2.1.0** — The ledger becomes the project's memory, and the pane matches Claude Projects.
+  - `MEMORY.md` indexes the ledger the way Claude indexes its own memory, over `LEDGER.md` (state),
+    `DECISIONS.md` and typed files in `memory/`: `requirements.md`, `gotchas.md` and
+    `reference.md` (the glossary and links, moved out of `LEDGER.md`), plus any subject the lead
+    adds. `ledger.sh memory` regenerates the index and seeds the typed files, so a 2.0 ledger
+    upgrades on its first start.
+  - Leads get the memory on startup and resume as well as compaction (default cap 12000
+    characters). Children listed in `children.tsv` get the index and send new facts to the lead.
+  - The ledger pane has Children and Context tabs with collapsible groups and counts, row icons,
+    an in-pane reader for memory files, and Ratify and Challenge buttons on unratified calls.
+  - `DECISIONS.md` is a table; `ledger.sh decisions` still prints one decision per line.
+  - PR state is gone from `status`, `doctor` and the pane, and `gh` is no longer used. The lead
+    watches each child's PR with auto-fix off so the app's CI pane tracks it; auto-fix stays with
+    the child that opened it.
+  - `children.tsv` gains a title column; `ledger.sh child state` sets running, waiting, review or
+    done.
 - **2.0.0** — First release in the `gtibrett` marketplace, slimmed and self-contained.
   - Decisions are stored in `decisions.jsonl`; `DECISIONS.md` is generated from it. `decide --id
     --date` imports decisions from an older log, so a 1.x ledger is brought over by having the

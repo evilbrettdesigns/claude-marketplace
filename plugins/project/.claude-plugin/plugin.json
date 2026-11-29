@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
   "name": "project",
-  "version": "2.0.0",
-  "description": "Long-lived lead sessions for a project: a ledger on disk in ~/.claude/ledgers/ holds every settled decision and the project state, and its hooks re-inject it after each compaction.",
+  "version": "2.1.0",
+  "description": "Long-lived lead sessions for a project: a ledger on disk in ~/.claude/ledgers/ is the project's shared memory of requirements, decisions, gotchas and state, injected into the lead on every start and compaction.",
   "license": "MIT",
   "author": {
     "name": "gtibrett (CO:CREATE)",
