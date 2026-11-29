@@ -131,6 +131,14 @@ describe('statusline', () => {
     await cell.unmount()
   })
 
+  test('until the desktop draws the cell, the band row stands in for it', async ($, on) => {
+    stage(on, { ...LEAD_FILES }, 'local_l')
+    await $.session.start({ cwd: '/w' } as never)
+    const band = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+    expect(await band.find({ type: 'Text', text: /LEAD/ })).toBeTruthy()
+    await band.unmount()
+  })
+
   test('mobile keeps the band row whatever the setting', async ($, on) => {
     stage(on, { ...LEAD_FILES }, 'local_l')
     await $.session.start({ cwd: '/w' } as never)

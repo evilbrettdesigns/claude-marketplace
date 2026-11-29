@@ -8,7 +8,8 @@ const line = atom({ plugin: 'project', key: 'statusLine' } as const, null as Sta
 
 // Where the session's role shows. `beside` (the default) is a cell beside the prompt holding only the role;
 // `mode` adds it to the footer's mode labels as `auto | LEAD`; `band` is the row above the prompt.
-// Mobile and VS Code raise neither the cell nor the mode labels, so there the band row shows whatever the setting.
+// Mobile and VS Code raise neither the cell nor the mode labels, so there the band row shows whatever the setting,
+// as it does anywhere the chosen label has not drawn.
 export const ROLE_LABELS = ['beside', 'mode', 'band'] as const
 export type RoleLabel = (typeof ROLE_LABELS)[number]
 
@@ -19,6 +20,17 @@ export function roleLabel(options: PluginOptions): RoleLabel {
 }
 
 const hasFooter = (surface: string) => surface === 'terminal' || surface === 'desktop'
+
+// The surfaces that have drawn the chosen label. Until one does, its band row stands in, so a surface that never
+// raises the cell or the mode labels (an older desktop build, a terminal outside fullscreen) still shows the role.
+const drawnOn = new Set<string>()
+
+function markDrawn($: Engine, surface: string): void {
+  if (drawnOn.has(surface)) return
+  drawnOn.add(surface)
+  // A render hook may not change what another draws, so redraw the band once this one settles.
+  $.clock.after(0, () => $.ui.invalidate('ui.render'))
+}
 
 export const register: Register = (on, options) => {
   const where = roleLabel(options)
@@ -35,6 +47,7 @@ export const register: Register = (on, options) => {
       // reports no spare columns, so there the cell always draws.
       if (e.surface === 'terminal' && e.props.maxColumns < name.length) return next(e)
       const { Text } = $.ui.resolve(e)
+      markDrawn($, e.surface)
 
       return <Text bold dimColor>{name}</Text>
     })
@@ -47,6 +60,7 @@ export const register: Register = (on, options) => {
       if (!current) return next(e)
       const { Box, Text } = $.ui.resolve(e)
       const modes = modeLabel(e.props.modes)
+      markDrawn($, e.surface)
 
       return (
         <Box>
@@ -60,7 +74,7 @@ export const register: Register = (on, options) => {
   // One row above the prompt: the session's role in its ledger on the left (LEAD, SUB or CHILD) with the slug,
   // and a child's state on the right. A sub-lead's or child's slug links to its lead's session.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (where !== 'band' && hasFooter(e.surface)) return next(e)
+    if (where !== 'band' && hasFooter(e.surface) && drawnOn.has(e.surface)) return next(e)
     const current = await read($, line)
     if (!current || e.props.hasSurvey) return next(e)
     const { Box, Link, Text } = $.ui.resolve(e)
