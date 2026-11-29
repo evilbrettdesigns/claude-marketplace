@@ -97,10 +97,11 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
 - **ledger** (typed by the user). Opens or closes the ledger pane beside the chat. It has two
   tabs, like the Threads and Context panes of Claude Projects, each made of collapsible groups
   with counts. **Children**: Waiting on you, Working, Ready for review and Done (collapsed), then
-  sub-leads; each row is the child's title, linked to its session outside the desktop app.
-  **Context**: Memory (each file with its age), Unratified lead calls, Open questions (from
-  `LEDGER.md`), Current decisions, and the ledger itself (path, guard, published link,
-  `LEDGER.md`). PR state is not shown: the app's CI pane tracks the PRs the lead watches. Without
+  sub-leads. Each row has a state icon, the child's title and a line with its ticket, model and
+  state; outside the desktop app the title links to the child's session.
+  **Context**: Memory (each file a `file:` link, with its type and age), Unratified lead calls,
+  Open questions (from `LEDGER.md`), Current decisions, and the ledger folder (a link, the guard
+  and the published page). PR state is not shown: the app's CI pane tracks the PRs the lead watches. Without
   the mod, it opens `MEMORY.md` in the Files pane.
 
 ## Ledger files

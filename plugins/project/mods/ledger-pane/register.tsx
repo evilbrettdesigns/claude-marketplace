@@ -1,13 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register, RenderChildren } from 'claude-code'
 
-import { DEFAULT_COLLAPSED, age, childLabel, currentDecisions, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
-import type { LedgerPaneUi, LedgerView } from '../../types'
+import { ICONS, STATE_ICON } from './icons'
+import type { IconName } from './icons'
+import { DEFAULT_COLLAPSED, age, childLabel, currentDecisions, decisionMeta, fileLink, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
+import type { LedgerDecision, LedgerPaneUi, LedgerView } from '../../types'
 
 const PANE = 'ledger'
 const FILES = ['MEMORY.md', 'LEDGER.md', 'decisions.jsonl', 'children.tsv', 'leads', 'publish', 'purity-guard']
 const SESSION_LINK = 'claude://claude.ai/epitaxy/'
-const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-4' })
+const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-5' })
 const paneUi = atom({ plugin: 'project', key: 'ledgerPaneUi' } as const, { tab: 'children', collapsed: DEFAULT_COLLAPSED } as LedgerPaneUi, { shape: 'ui-1' })
 
 // The engine has no file-watch event, so the pane refreshes when something that can change the ledger happens:
@@ -43,92 +45,102 @@ export const register: Register = on => {
   })
 
   // Two tabs, as the Projects Threads and Context panes: children grouped by state, and the project's context.
-  // Each group is a header Button that collapses it; the tab and the collapsed groups live in an atom.
+  // A group's header is a Button that collapses it; the tab and the collapsed groups live in an atom.
+  // Links are markdown: the desktop draws only https: Links, while Markdown draws https: and file: links on every surface.
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button, Link, Markdown } = $.ui.resolve(e)
+    const els = $.ui.resolve(e)
+    const { Box, Text, Button, Markdown } = els
     const current = await read($, view)
     if (!current) return <Text dimColor>No ledger bound to this session.</Text>
     const ui = await read($, paneUi)
+    const now = await $.clock.now()
     const setTab = (tab: LedgerPaneUi['tab']) => () => update($, paneUi, u => ({ ...u, tab }))
     const toggle = (name: string) => () =>
       update($, paneUi, u => ({ ...u, collapsed: u.collapsed.includes(name) ? u.collapsed.filter(n => n !== name) : [...u.collapsed, name] }))
+
+    const icon = (name: IconName) => {
+      const i = ICONS[name]
+      if ('Svg' in els) {
+        const { Svg } = els as typeof els & { Svg: (p: { source: string; alt: string; width: number; height: number }) => RenderChildren }
+
+        return <Svg source={i.svg} alt={i.alt} width={16} height={16} />
+      }
+
+      return <Text dimColor>{i.glyph}</Text>
+    }
+    // One row: an icon, the main line, and a dim second line.
+    const row = (key: string, name: IconName, main: RenderChildren, meta?: string) => (
+      <Box key={key} gap={1} alignItems="flex-start">
+        <Box paddingTop={0.25}>{icon(name)}</Box>
+        <Box flexDirection="column" flexShrink={1}>
+          {main}
+          {meta ? (
+            <Text size="caption" dimColor wrap="truncate-end">
+              {meta}
+            </Text>
+          ) : null}
+        </Box>
+      </Box>
+    )
     const group = (name: string, count: number, body: () => RenderChildren) => {
       const open = !ui.collapsed.includes(name)
 
       return (
-        <Box flexDirection="column">
-          <Button key={`group:${name}`} plain onPress={toggle(name)}>
-            {open ? '▾' : '▸'} {name} <Text dimColor>· {count}</Text>
-          </Button>
-          {open && <Box flexDirection="column" paddingLeft={2}>{body()}</Box>}
+        <Box key={`g:${name}`} flexDirection="column" gap={0.5}>
+          <Button key={`group:${name}`} plain label={`${open ? '▾' : '▸'}  ${name} · ${count}`} onPress={toggle(name)} />
+          {open && (
+            <Box flexDirection="column" gap={0.75} paddingLeft={2}>
+              {count ? body() : <Text dimColor>none</Text>}
+            </Box>
+          )}
         </Box>
       )
     }
-    const lines = (items: string[]) => (items.length ? <Markdown text={items.join('\n')} /> : <Text dimColor>none</Text>)
+    const decisionRow = (d: LedgerDecision, unratified: boolean) =>
+      row(`d:${d.id}`, unratified ? 'unratified' : 'decision', <Markdown text={`**${d.id}** ${d.decision}`} />, decisionMeta(d))
     const live = current.children.filter(c => c.state !== 'archived')
-    const links = e.surface !== 'desktop'
-    const now = await $.clock.now()
+    const sessionLinks = e.surface !== 'desktop'
+    const childMain = (label: string, session: string) =>
+      sessionLinks ? <Markdown text={`[${label.replace(/[[\]\\]/g, '\\$&')}](${SESSION_LINK}${session})`} /> : <Text>{label}</Text>
 
     const children = (
       <Box flexDirection="column" gap={1}>
-        {live.length === 0 && <Text dimColor>No children yet. Delegate with /project:delegate.</Text>}
+        {live.length === 0 && current.subLeads.length === 0 && <Text dimColor>No children yet. Delegate with /project:delegate.</Text>}
         {groupChildren(current.children).map(g =>
           group(g.name, g.items.length, () =>
-            g.items.map(c => (
-              <Box key={c.session} gap={1}>
-                {links ? <Link href={`${SESSION_LINK}${c.session}`} label={childLabel(c)} /> : <Text>{childLabel(c)}</Text>}
-                <Text dimColor>{[c.title && c.ticket, c.model].filter(Boolean).join(' · ')}</Text>
-              </Box>
-            )),
+            g.items.map(c => row(`c:${c.session}`, STATE_ICON[c.state] ?? 'other', childMain(childLabel(c), c.session), [c.title ? c.ticket : '', c.model, c.state].filter(Boolean).join(' · '))),
           ),
         )}
-        {current.subLeads.length > 0 &&
-          group('Sub-leads', current.subLeads.length, () =>
-            current.subLeads.map(l => (links ? <Link key={l.sid} href={`${SESSION_LINK}${l.sid}`} label={l.name} /> : <Text key={l.sid}>{l.name}</Text>)),
-          )}
+        {current.subLeads.length > 0 && group('Sub-leads', current.subLeads.length, () => current.subLeads.map(l => row(`s:${l.sid}`, 'sublead', childMain(l.name, l.sid))))}
       </Box>
     )
 
     const context = (
       <Box flexDirection="column" gap={1}>
         {group('Memory', current.memory.length, () =>
-          current.memory.length ? (
-            current.memory.map(m => (
-              <Box key={m.path} gap={1}>
-                <Text>{m.path}</Text>
-                <Text dimColor>
-                  {m.type} · {m.mtimeMs ? age(m.mtimeMs, now) : '—'}
-                </Text>
-              </Box>
-            ))
-          ) : (
-            <Text dimColor>No MEMORY.md. Run `ledger.sh memory`.</Text>
+          current.memory.map(m =>
+            row(`m:${m.path}`, 'file', <Markdown text={fileLink(m.path.replace(/^memory\//, ''), `${current.dir}/${m.path}`)} />, [m.type, m.mtimeMs ? age(m.mtimeMs, now) : '', m.description].filter(Boolean).join(' · ')),
           ),
         )}
-        {group('Unratified lead calls', current.unratified.length, () => lines(current.unratified))}
-        {group('Open questions', current.openQuestions.length, () => lines(current.openQuestions.map(q => `- ${q}`)))}
-        {group('Current decisions', current.decisions.length, () => lines(current.decisions))}
-        {group('Ledger', 1, () => (
-          <Box flexDirection="column" gap={1}>
-            <Text dimColor>
-              {current.dir} · guard {current.guard ? 'on' : 'off'} · updated {new Date(current.mtimeMs).toLocaleString()}
-            </Text>
-            {current.publishedUrl ? <Link href={current.publishedUrl} label="Published page" /> : <Text dimColor>Not published.</Text>}
-            <Markdown text={current.ledger} />
-          </Box>
-        ))}
+        {group('Unratified lead calls', current.unratified.length, () => current.unratified.map(d => decisionRow(d, true)))}
+        {group('Open questions', current.openQuestions.length, () => current.openQuestions.map((q, i) => row(`q:${i}`, 'question', <Markdown text={q} />)))}
+        {group('Current decisions', current.decisions.length, () => current.decisions.map(d => decisionRow(d, current.unratified.some(u => u.id === d.id))))}
+        {group('Ledger', 1, () =>
+          row(
+            'ledger',
+            'ledger',
+            <Markdown text={`${fileLink(current.slug, current.dir)}${current.publishedUrl ? ` · [Published page](${current.publishedUrl})` : ''}`} />,
+            `guard ${current.guard ? 'on' : 'off'} · ${current.publishedUrl ? 'published' : 'not published'} · updated ${age(current.mtimeMs, now)} ago`,
+          ),
+        )}
       </Box>
     )
 
     return (
       <Box flexDirection="column" gap={1}>
         <Box gap={1}>
-          <Button key="tab:children" variant={ui.tab === 'children' ? 'primary' : 'secondary'} onPress={setTab('children')}>
-            Children · {live.length}
-          </Button>
-          <Button key="tab:context" variant={ui.tab === 'context' ? 'primary' : 'secondary'} onPress={setTab('context')}>
-            Context
-          </Button>
+          <Button key="tab:children" label={`Children · ${live.length}`} variant={ui.tab === 'children' ? 'primary' : 'secondary'} onPress={setTab('children')} />
+          <Button key="tab:context" label="Context" variant={ui.tab === 'context' ? 'primary' : 'secondary'} onPress={setTab('context')} />
         </Box>
         {ui.tab === 'children' ? children : context}
       </Box>

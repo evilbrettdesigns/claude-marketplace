@@ -1,3 +1,5 @@
+export type LedgerDecision = { id: string; date: string; kind: string; decision: string; accountable: string }
+
 export type LedgerChild = { session: string; ticket: string; model: string; state: string; title: string }
 
 export type LedgerView = {
@@ -7,8 +9,8 @@ export type LedgerView = {
   memory: { path: string; type: string; description: string; mtimeMs: number }[]
   children: LedgerChild[]
   subLeads: { sid: string; name: string }[]
-  decisions: string[]
-  unratified: string[]
+  decisions: LedgerDecision[]
+  unratified: LedgerDecision[]
   openQuestions: string[]
   publishedUrl: string
   guard: boolean

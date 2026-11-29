@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { age, childLabel, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
+import { age, childLabel, decisionMeta, fileLink, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
 
 const row = (id: string, accountable: string, extra: Record<string, string> = {}) =>
   JSON.stringify({ id, date: '2026-11-16', kind: '', decision: `${id}.`, why: 'x.', accountable, consulted: '', from: '', supersedes: '', ...extra })
@@ -16,7 +16,7 @@ const text = [
 
 describe('ledger pane model', () => {
   test('current decisions hide superseded rows, newest first', () => {
-    expect(currentDecisions(text).map(l => l.slice(0, 8))).toEqual(['- **D5**', '- **D4**', '- **D3**', '- **D2**'])
+    expect(currentDecisions(text).map(d => d.id)).toEqual(['D5', 'D4', 'D3', 'D2'])
   })
 
   test('limit caps the list', () => {
@@ -24,7 +24,8 @@ describe('ledger pane model', () => {
   })
 
   test('unratified lists lead calls with no ratification', () => {
-    expect(unratifiedDecisions(text).map(l => l.slice(0, 8))).toEqual(['- **D2**'])
+    expect(unratifiedDecisions(text).map(d => d.id)).toEqual(['D2'])
+    expect(decisionMeta(unratifiedDecisions(text)[0]!)).toBe('2026-11-16 · Accountable: lead')
   })
 
   test('a torn or blank line is skipped', () => {
@@ -69,5 +70,9 @@ describe('ledger pane model', () => {
 
   test('ages read in minutes, hours and days', () => {
     expect([age(0, 30_000), age(0, 7_200_000), age(0, 3 * 86_400_000)]).toEqual(['1m', '2h', '3d'])
+  })
+
+  test('file links are file URLs, with spaces and parentheses escaped', () => {
+    expect(fileLink('gotchas.md', '/Users/x/My Ledgers/demo (1)/memory/gotchas.md')).toBe('[gotchas.md](file:///Users/x/My%20Ledgers/demo%20%281%29/memory/gotchas.md)')
   })
 })

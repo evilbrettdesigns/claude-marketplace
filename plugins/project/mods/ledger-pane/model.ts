@@ -21,24 +21,30 @@ function parse(text: string): { decisions: Decision[]; ratified: Set<string>; su
   return { decisions, ratified, superseded: new Set(decisions.map(d => d.supersedes).filter(Boolean)) }
 }
 
-const format = (d: Decision) => `- **${d.id}** · ${d.date} · ${d.kind ? `${d.kind} · ` : ''}${d.decision} Accountable: ${d.accountable}.`
+// What a pane row shows of a decision.
+export type DecisionItem = { id: string; date: string; kind: string; decision: string; accountable: string }
+
+const item = (d: Decision): DecisionItem => ({ id: d.id, date: d.date, kind: d.kind, decision: d.decision, accountable: d.accountable })
+
+// The dim second line of a decision row.
+export const decisionMeta = (d: DecisionItem) => [d.date, d.kind, `Accountable: ${d.accountable}`].filter(Boolean).join(' · ')
 
 // Current decisions only, newest first, capped.
-export function currentDecisions(text: string, limit = DECISION_LIMIT): string[] {
+export function currentDecisions(text: string, limit = DECISION_LIMIT): DecisionItem[] {
   const { decisions, superseded } = parse(text)
 
   return decisions
     .filter(d => !superseded.has(d.id))
     .slice(-limit)
     .reverse()
-    .map(format)
+    .map(item)
 }
 
 // Lead calls the user has not confirmed: Accountable lead, not ratified, not superseded.
-export function unratifiedDecisions(text: string): string[] {
+export function unratifiedDecisions(text: string): DecisionItem[] {
   const { decisions, ratified, superseded } = parse(text)
 
-  return decisions.filter(d => d.accountable === 'lead' && !ratified.has(d.id) && !superseded.has(d.id)).map(format)
+  return decisions.filter(d => d.accountable === 'lead' && !ratified.has(d.id) && !superseded.has(d.id)).map(item)
 }
 
 // children.tsv rows: session, repo, ticket, branch, pr, model, state, title; a header starts with #.
@@ -128,4 +134,11 @@ export function age(mtimeMs: number, now: number): string {
   if (s < 86_400) return `${Math.round(s / 3600)}h`
 
   return `${Math.round(s / 86_400)}d`
+}
+
+// A markdown link to a file on disk: Markdown draws `file:` links on every surface; Link draws only `https:` on the desktop.
+export function fileLink(label: string, path: string): string {
+  const safe = label.replace(/[[\]\\]/g, '\\$&')
+
+  return `[${safe}](${encodeURI(`file://${path}`).replace(/[()]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)})`
 }
