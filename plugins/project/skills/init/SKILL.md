@@ -21,6 +21,9 @@ The CLI is `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh" <command>`. It identifi
    pre-ledger> --by <who> "<decision>" "<why>"`, keeping its original D-number so existing
    references stay valid. Copy the wording verbatim; do not paraphrase settled decisions.
 3. Fill every `LEDGER.md` section, writing `_none_` where something is unknown, never a guess.
+   Put what the sources say the project must do in `memory/requirements.md`, known traps in
+   `memory/gotchas.md`, and the glossary and links in `memory/reference.md`, then run
+   `ledger.sh memory <slug>` to refresh the `MEMORY.md` index.
 4. Join as the lead: `ledger.sh join <slug> lead "<session title>"`, then open the ledger beside the chat as in the `join` skill's step 2.
 5. **Publishing.** Read `ledger.sh config publishTarget`. When it is not `disk`, offer to publish
    the decisions through that target's adapter skill (`publish-ledger-to-<target>`, run by a

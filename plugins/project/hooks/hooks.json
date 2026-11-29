@@ -1,5 +1,5 @@
 {
-  "description": "project: summary instructions before compaction and the ledger re-injected after it for bound lead sessions; a bound lead's standing rules injected on startup, resume and compaction; edits, commits, pushes and PR creation denied to leads whose ledger has the purity-guard marker; a bound lead's started child sessions recorded in children.tsv; plugin options written to ~/.claude/ledgers/config; a ledger pane mod beside the chat and a statusline mod that shows a session's role in its ledger",
+  "description": "project: summary instructions before compaction; the project memory injected on startup, resume and compaction for bound leads, and its index for listed child sessions; a bound lead's standing rules injected on startup, resume and compaction; edits, commits, pushes and PR creation denied to leads whose ledger has the purity-guard marker; a bound lead's started child sessions recorded in children.tsv; plugin options written to ~/.claude/ledgers/config; a ledger pane mod beside the chat and a statusline mod that shows a session's role in its ledger",
   "hooks": {
     "PreCompact": [
       {
@@ -13,7 +13,7 @@
     ],
     "SessionStart": [
       {
-        "matcher": "compact",
+        "matcher": "startup|resume|compact",
         "hooks": [
           {
             "type": "command",

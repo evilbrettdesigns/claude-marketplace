@@ -1,13 +1,22 @@
+export type LedgerChild = { session: string; ticket: string; model: string; state: string; title: string }
+
 export type LedgerView = {
   slug: string
   dir: string
   ledger: string
-  status: string
+  memory: { path: string; type: string; description: string; mtimeMs: number }[]
+  children: LedgerChild[]
+  subLeads: { sid: string; name: string }[]
   decisions: string[]
   unratified: string[]
+  openQuestions: string[]
   publishedUrl: string
+  guard: boolean
   mtimeMs: number
 }
+
+// What the person toggled in the pane: the tab and the collapsed groups.
+export type LedgerPaneUi = { tab: 'children' | 'context'; collapsed: string[] }
 
 export type StatusLine =
   | { kind: 'lead'; slug: string; role: 'lead' | 'sub-lead'; parentDesktopId: string | undefined }
@@ -15,6 +24,6 @@ export type StatusLine =
 
 declare module 'claude-code' {
   interface PluginState {
-    'project': { ledgerView: Shaped<LedgerView | null>; statusLine: Shaped<StatusLine | null> }
+    'project': { ledgerView: Shaped<LedgerView | null>; ledgerPaneUi: Shaped<LedgerPaneUi>; statusLine: Shaped<StatusLine | null> }
   }
 }

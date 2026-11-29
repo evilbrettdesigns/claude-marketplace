@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, mock, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
 
 const presentation = { isFullscreen: true, columns: 160 } as never
 const runOf = (command: string) => ({ command, args: '', origin: { kind: 'composer' }, presentation }) as never
@@ -12,5 +13,55 @@ describe('ledger pane command', () => {
   test('other /project skills fall through', async ($, on) => {
     on('command.run', () => ({ text: 'not handled by project' }))
     expect((await $.command.run(runOf('project:status'))).text).toBe('not handled by project')
+  })
+})
+
+describe('ledger pane drawing', () => {
+  const SID = 'sid-1'
+  const ROOT = '/ledgers'
+  const files: Record<string, string> = {
+    [`${ROOT}/demo/leads`]: `${SID}\tlocal_l\tlead\tdemo\n`,
+    [`${ROOT}/demo/LEDGER.md`]: '# Ledger\n\n## Open questions\n\n| Question | Ask whom |\n|---|---|\n| Ship Friday? | Robin |\n',
+    [`${ROOT}/demo/children.tsv`]: '# session\trepo\tticket\tbranch\tpr\tmodel\tstate\ttitle\nlocal_a\to/r\tT-1\tb\t\tsonnet\twaiting\tBuild the importer\nlocal_b\to/r\tT-2\tb\t\thaiku\tdone\tWrite docs\n',
+    [`${ROOT}/demo/decisions.jsonl`]: '{"id":"D1","date":"2026-11-16","kind":"","decision":"Use JSONL.","why":"x.","accountable":"lead","supersedes":""}\n',
+    [`${ROOT}/demo/purity-guard`]: '',
+    [`${ROOT}/demo/MEMORY.md`]: '# Project memory: demo\n\n- [LEDGER.md](LEDGER.md) (state): living state\n- [memory/gotchas.md](memory/gotchas.md) (gotcha): Traps\n',
+  }
+
+  async function mount(...[$, on]: Parameters<TestBody>) {
+    mock.clock(on)
+    on('session.id', () => ({ value: SID }) as never)
+    on('env.get', ($, e) => ({ value: (e as { name: string }).name === 'PROJECT_LEDGER_ROOT' ? ROOT : '/home/x' }) as never)
+    on('fs.list', () => ({ value: [{ name: 'demo', kind: 'dir' }] }) as never)
+    on('fs.read', ($, e) => (Object.hasOwn(files, e.path) ? { value: files[e.path] } : { deny: 'ENOENT' }) as never)
+    on('fs.stat', ($, e) => (Object.hasOwn(files, e.path) ? { value: { mtimeMs: 1 } } : { deny: 'ENOENT' }) as never)
+    on('ui.panes', () => ({ value: [] }) as never)
+    on('ui.open', () => ({ value: { isPlaced: true } }) as never)
+    on('session.start', ($, e) => ({ cwd: (e as { cwd: string }).cwd }) as never)
+    await $.session.start({ cwd: '/w' } as never)
+
+    return $.ui.mount({ plugin: 'project', surface: 'terminal', component: 'Pane', requestId: 'ledger', props: {} } as never)
+  }
+
+  test('children tab groups by state, Done starts collapsed and opens on a press', async ($, on) => {
+    const ui = await mount($, on)
+    expect(await ui.find({ type: 'Button', text: /Children · 2/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', text: /Waiting on you/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Link', text: /Build the importer/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Link', text: /Write docs/ })).toBeFalsy()
+    await ui.press({ key: 'group:Done' })
+    expect(await ui.find({ type: 'Link', text: /Write docs/ })).toBeTruthy()
+    await ui.unmount()
+  })
+
+  test('context tab shows unratified calls, open questions and the guard', async ($, on) => {
+    const ui = await mount($, on)
+    await ui.press({ key: 'tab:context' })
+    expect(await ui.find({ type: 'Button', text: /Unratified lead calls/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Markdown', text: /Ship Friday\?/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /guard on/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Button', text: /Memory/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: 'memory/gotchas.md' })).toBeTruthy()
+    await ui.unmount()
   })
 })

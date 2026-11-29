@@ -18,7 +18,7 @@ lead to run it (`lead-runner` does lookups). Only the lead records decisions.
 ## Inputs
 
 The lead's prompt gives you the goal, the ledger path, and the question or scope. Read
-`LEDGER.md` and `DECISIONS.md` in the ledger folder first, then any plan file or PRD it names,
+`MEMORY.md`, `LEDGER.md`, `DECISIONS.md` and the memory files it lists in the ledger folder first, then any plan file or PRD it names,
 then the code the plan touches. Treat every settled decision as binding and cite it by D-number.
 If the plan needs a decision the ledger does not hold, list it as an open question; do not
 settle it.

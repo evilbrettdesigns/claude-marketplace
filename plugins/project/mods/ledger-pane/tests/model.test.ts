@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { currentDecisions, paneMarkdown, unratifiedDecisions } from '../model'
+import { age, childLabel, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
 
 const row = (id: string, accountable: string, extra: Record<string, string> = {}) =>
   JSON.stringify({ id, date: '2026-11-16', kind: '', decision: `${id}.`, why: 'x.', accountable, consulted: '', from: '', supersedes: '', ...extra })
@@ -31,11 +31,43 @@ describe('ledger pane model', () => {
     expect(currentDecisions(`${row('D1', 'Robin')}\n\n{"id": "D2", "dec`)).toHaveLength(1)
   })
 
-  test('markdown covers each section and the missing cases', () => {
-    const md = paneMarkdown({ status: '', decisions: [], unratified: [], publishedUrl: '' })
-    expect(md).toContain('_Not published._')
-    expect(md).toContain('STATUS.md missing')
-    expect(md).toContain('## Unratified lead calls\n\n_none_')
-    expect(paneMarkdown({ status: '# S', decisions: ['- **D1** x'], unratified: [], publishedUrl: 'https://n/p' })).toContain('Published: https://n/p')
+  test('children group by state in action order, archived left out', () => {
+    const tsv = [
+      '# session\trepo\tticket\tbranch\tpr\tmodel\tstate\ttitle',
+      'a\to/r\tT-1\tb\t\tsonnet\trunning\tBuild the importer',
+      'b\to/r\tT-2\tb\t\thaiku\tdone\t',
+      'c\to/r\t\tb\t\t\twaiting',
+      'd\to/r\t\tb\t\t\tarchived\tOld',
+      'e\to/r\t\tb\t\t\tstuck\tOdd',
+    ].join('\n')
+    const groups = groupChildren(parseChildRows(tsv))
+    expect(groups.map(g => `${g.name}:${g.items.length}`)).toEqual(['Waiting on you:1', 'Working:1', 'Done:1', 'Other:1'])
+    expect(groups.map(g => g.items.map(childLabel).join())).toEqual(['c', 'Build the importer', 'T-2', 'Odd'])
+  })
+
+  test('a 1.x row with no title column still parses', () => {
+    expect(parseChildRows('a\to/r\tT-1\tb\t\tsonnet\trunning')[0]?.title).toBe('')
+  })
+
+  test('open questions are the first cells of that table only', () => {
+    const md = '# L\n\n## Open questions\n\n| Question | Ask whom |\n|---|---|\n| Ship Friday? | Robin |\n| Which DB? | lead |\n\n## Relay gaps\n\n| Gap |\n|---|\n| x |\n'
+    expect(openQuestions(md)).toEqual(['Ship Friday?', 'Which DB?'])
+    expect(openQuestions('# L')).toEqual([])
+  })
+
+  test('sub-leads are lead rows with a parent', () => {
+    expect(subLeads('s1\td1\tlead\tmain\ns2\td2\tlead\tphase two\ts1\ns3\td3\tlead\tx\t-\n')).toEqual([{ sid: 'd2', name: 'phase two' }])
+  })
+
+  test('memory index lines parse; other lines are skipped', () => {
+    const md = '# Project memory: d\n\nGenerated.\n\n- [LEDGER.md](LEDGER.md) (state): living state: goal\n- [memory/api.md](memory/api.md) (reference): How (and why) it pages\n'
+    expect(parseMemoryIndex(md)).toEqual([
+      { path: 'LEDGER.md', type: 'state', description: 'living state: goal' },
+      { path: 'memory/api.md', type: 'reference', description: 'How (and why) it pages' },
+    ])
+  })
+
+  test('ages read in minutes, hours and days', () => {
+    expect([age(0, 30_000), age(0, 7_200_000), age(0, 3 * 86_400_000)]).toEqual(['1m', '2h', '3d'])
   })
 })

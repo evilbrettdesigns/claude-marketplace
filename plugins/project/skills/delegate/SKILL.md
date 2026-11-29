@@ -16,13 +16,14 @@ The CLI is `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh" <command>`. It identifi
 `CLAUDE_CODE_SESSION_ID`, so run it from this session's Bash tool, never from a subagent.
 
 1. Find the ledger: the slug in `$ARGUMENTS`, else `ledger.sh which`. Its directory is
-   `ledger.sh path <slug>`. Read `LEDGER.md`, the decisions that bind this scope
+   `ledger.sh path <slug>`. Read `MEMORY.md`, `LEDGER.md`, the memory files that bear on this scope, the decisions that bind it
    (`ledger.sh decisions <slug>`), and `leads` for the lead's desktop id (second column of the
    first `lead` row).
 2. Fill every line of [`brief-template.md`](../../references/brief-template.md) from the ledger
    and the request: `Stop at:` from the ledger's stop point unless the request narrows it; model
    and effort by [`model-routing.md`](../../references/model-routing.md); the ledger path; the
-   binding D-numbers; the lead's id for "Ask the lead first". When a line cannot be filled from
+   binding D-numbers; the lead's id for "Ask the lead first"; the chip's title in the
+   record-yourself line, so `children.tsv` and the ledger pane show it. When a line cannot be filled from
    the ledger or the request, ask the user rather than guess.
 3. **Always propose a chip, never start the session outright.** Call `start_session` with
    `initiation: "own_initiative"`, `context: "fresh"`, the filled brief as `prompt`, a `title`,

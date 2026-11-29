@@ -41,12 +41,91 @@ export function unratifiedDecisions(text: string): string[] {
   return decisions.filter(d => d.accountable === 'lead' && !ratified.has(d.id) && !superseded.has(d.id)).map(format)
 }
 
-export function paneMarkdown(v: { status: string; decisions: string[]; unratified: string[]; publishedUrl: string }): string {
-  const parts: string[] = []
-  parts.push(v.publishedUrl ? `Published: ${v.publishedUrl}` : '_Not published._')
-  parts.push(v.status.trim() ? v.status.trim() : '_STATUS.md missing. Run `ledger.sh status`._')
-  parts.push(`## Unratified lead calls\n\n${v.unratified.length ? v.unratified.join('\n') : '_none_'}`)
-  parts.push(`## Current decisions\n\n${v.decisions.length ? v.decisions.join('\n') : '_none_'}`)
+// children.tsv rows: session, repo, ticket, branch, pr, model, state, title; a header starts with #.
+export type ChildItem = { session: string; ticket: string; model: string; state: string; title: string }
 
-  return parts.join('\n\n')
+export function parseChildRows(tsv: string): ChildItem[] {
+  return tsv
+    .split('\n')
+    .filter(line => line.trim() && !line.startsWith('#'))
+    .map(line => {
+      const f = line.split('\t')
+
+      return { session: f[0] ?? '', ticket: f[2] ?? '', model: f[5] ?? '', state: f[6] ?? '', title: f[7] ?? '' }
+    })
+}
+
+// The Children tab's groups, in the order a person acts on them. Archived rows are left out.
+export const CHILD_GROUPS = [
+  { name: 'Waiting on you', states: ['waiting'] },
+  { name: 'Working', states: ['running', ''] },
+  { name: 'Ready for review', states: ['review'] },
+  { name: 'Done', states: ['done'] },
+] as const
+
+export const DEFAULT_COLLAPSED = ['Done']
+
+export type Group<T> = { name: string; items: T[] }
+
+export function groupChildren(children: ChildItem[]): Group<ChildItem>[] {
+  const known = new Set<string>(CHILD_GROUPS.flatMap(g => [...g.states]))
+  const groups: Group<ChildItem>[] = CHILD_GROUPS.map(g => ({
+    name: g.name,
+    items: children.filter(c => (g.states as readonly string[]).includes(c.state)),
+  }))
+  const other = children.filter(c => c.state !== 'archived' && !known.has(c.state))
+  if (other.length) groups.push({ name: 'Other', items: other })
+
+  return groups.filter(g => g.items.length > 0)
+}
+
+export const childLabel = (c: ChildItem) => c.title || c.ticket || c.session
+
+// The data rows of LEDGER.md's "Open questions" table: its first cell, the question.
+export function openQuestions(ledger: string): string[] {
+  const lines = ledger.split('\n')
+  const start = lines.findIndex(l => /^##\s+Open questions\s*$/i.test(l))
+  if (start < 0) return []
+  const out: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,2}\s/.test(line)) break
+    if (!line.startsWith('|')) continue
+    const cells = line.split('|').slice(1, -1).map(c => c.trim())
+    const first = cells[0] ?? ''
+    if (!first || /^:?-{2,}:?$/.test(first) || /^question$/i.test(first)) continue
+    out.push(first)
+  }
+
+  return out
+}
+
+// A sub-lead is a leads row with a parent. sid is its desktop id when known (what a session link opens); name is the fourth column.
+export function subLeads(leads: string): { sid: string; name: string }[] {
+  return leads
+    .split('\n')
+    .map(l => l.split('\t'))
+    .filter(f => f[2] === 'lead' && f[4] && f[4] !== '-')
+    .map(f => ({ sid: f[1] && f[1] !== '-' ? f[1] : f[0] ?? '', name: f[3] || f[0] || '' }))
+}
+
+// MEMORY.md's index lines: `- [path](path) (type): description`.
+export type MemoryEntry = { path: string; type: string; description: string }
+
+export function parseMemoryIndex(text: string): MemoryEntry[] {
+  const out: MemoryEntry[] = []
+  for (const line of text.split('\n')) {
+    const m = /^- \[([^\]]+)\]\([^)]*\) \(([^)]*)\): (.*)$/.exec(line)
+    if (m) out.push({ path: m[1] ?? '', type: m[2] ?? '', description: m[3] ?? '' })
+  }
+
+  return out
+}
+
+// A file's age as the Context pane shows it: 3m, 5h, 2d.
+export function age(mtimeMs: number, now: number): string {
+  const s = Math.max(0, Math.round((now - mtimeMs) / 1000))
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))}m`
+  if (s < 86_400) return `${Math.round(s / 3600)}h`
+
+  return `${Math.round(s / 86_400)}d`
 }

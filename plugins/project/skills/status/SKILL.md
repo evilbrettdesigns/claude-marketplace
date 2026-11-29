@@ -17,11 +17,10 @@ Answer from disk and the session list, not from memory. Under 25 lines.
 1. `ledger.sh status <slug>`, then read the `STATUS.md` it writes.
 2. `list_sessions` with `linked: true` for each child's model, effort and state; prefer it over
    `children.tsv` where they differ.
-3. Show: status by workstream; children with model,
-   effort, state, PR and checks (`STATUS.md` fills PR columns for GitHub repositories when `gh`
-   is installed; for repos under its "Not checked" section, ask `lead-runner` once for their PR
-   state); the **model mix** (children per model, and the Opus share); open
-   questions with owners; children waiting on the user.
+3. Show: status by workstream; children with title, model, effort and state; the **model mix**
+   (children per model, and the Opus share); open questions with owners; children waiting on
+   the user; done children to archive. PR state, checks and review are not here: the lead
+   watches each child's PR with auto-fix off, so the app's CI pane tracks them.
 4. Then list what needs the user:
    - **unratified lead calls** (`ledger.sh decisions <slug> --unratified`), to ratify or reverse;
    - **unpublished decisions**: `STATUS.md`'s Publishing line, when `publishTarget` is not

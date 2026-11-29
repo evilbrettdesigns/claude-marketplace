@@ -58,7 +58,7 @@ CLAUDE_CODE_SESSION_ID=ssss1111 bash "$cli" leave >/dev/null
 # --- delegate, child join and leave ---
 L init kid "Kid" >/dev/null
 CLAUDE_CODE_SESSION_ID=eeee bash "$cli" delegate kid local_kid owner/repo ABC-1 feat/x sonnet >/dev/null
-check "delegate from a non-lead records the child" grep -q $'^local_kid\towner/repo\tABC-1\tfeat/x\t\tsonnet\trunning' "$root/kid/children.tsv"
+check "delegate from a non-lead records the child" grep -q $'^local_kid\towner/repo\tABC-1\tfeat/x\t\tsonnet\trunning\t' "$root/kid/children.tsv"
 L delegate kid local_kid >/dev/null
 check "delegate again keeps one row" [ "$(grep -c '^local_kid' "$root/kid/children.tsv")" = 1 ]
 err=$(CLAUDE_CODE_SESSION_ID=kkkk CLAUDE_CODE_HOST_SESSION_ID=local_kid bash "$cli" join kid lead 2>&1 >/dev/null)
@@ -158,29 +158,48 @@ check "decide stdout stays the id" bash -c "[[ \$(CLAUDE_CODE_SESSION_ID=$lead b
 printf 'publishTarget=disk\n' >"$root/config"
 check "no hint for disk" [ -z "$(L decide demo --by Robin "Disk." "No publisher." 2>&1 >/dev/null)" ]
 
+# --- memory ---
+check "init seeds the typed memory files" bash -c "[ -f '$dir/memory/requirements.md' ] && [ -f '$dir/memory/gotchas.md' ] && [ -f '$dir/memory/reference.md' ]"
+check "MEMORY.md indexes LEDGER.md and DECISIONS.md" bash -c "grep -q '(state)' '$dir/MEMORY.md' && grep -q '(decision)' '$dir/MEMORY.md'"
+check "MEMORY.md counts current decisions" bash -c "grep -qE 'DECISIONS.md\\) \\(decision\\): [1-9][0-9]* current' '$dir/MEMORY.md'"
+printf -- '---\nname: api\ndescription: How the billing API pages\ntype: reference\n---\n\nCursor paging.\n' >"$dir/memory/api.md"
+printf 'no frontmatter\n' >"$dir/memory/loose.md"
+idx=$(L memory demo)
+check "memory indexes a new typed file" has "$idx" "[memory/api.md](memory/api.md) (reference): How the billing API pages"
+check "memory flags a file without frontmatter" has "$idx" "(untyped: add frontmatter)"
+rm -f "$dir/memory/loose.md"; L memory demo >/dev/null
+rm -f "$dir/memory/gotchas.md"; L memory demo >/dev/null
+check "memory re-seeds a missing typed file" [ -f "$dir/memory/gotchas.md" ]
+
 # --- children, archived, status ---
 L child add demo local_c1 owner/repo T-1 feat/a "" sonnet >/dev/null
 check "child add writes a row" grep -q $'^local_c1\towner/repo\tT-1\tfeat/a' "$dir/children.tsv"
 L child done demo local_c1 >/dev/null
-check "child done sets the state" grep -q $'^local_c1\t.*\tdone$' "$dir/children.tsv"
+check "child done sets the state" grep -q $'^local_c1\t.*\tdone\t[^\t]*$' "$dir/children.tsv"
+L child state demo local_c1 waiting >/dev/null
+check "child state sets waiting" grep -q $'^local_c1\t.*\twaiting\t[^\t]*$' "$dir/children.tsv"
+rej "child state refuses an unknown state" child state demo local_c1 bogus
+L child done demo local_c1 >/dev/null
 check "child is lead-only" bash -c "! CLAUDE_CODE_SESSION_ID=$child bash '$cli' child add demo local_x 2>/dev/null"
-check "archived marks the row" bash -c "CLAUDE_CODE_SESSION_ID=$lead bash '$cli' archived demo local_c1 >/dev/null && grep -q $'^local_c1\t.*\tarchived$' '$dir/children.tsv'"
+check "archived marks the row" bash -c "CLAUDE_CODE_SESSION_ID=$lead bash '$cli' archived demo local_c1 >/dev/null && grep -q $'^local_c1\t.*\tarchived\t[^\t]*$' '$dir/children.tsv'"
 rej "archived refuses a lead" archived demo "$lead"
 rej "archived refuses an unknown id" archived demo local_nope
 
-nogh=$(mktemp -d); for c in bash awk sed grep sort cut tr cat wc date mktemp rm mv head tail jq find dirname basename mkdir ls touch stat uniq rmdir sleep seq; do
-  p=$(command -v "$c") && ln -s "$p" "$nogh/$c"; done
-out=$(CLAUDE_CODE_SESSION_ID="$lead" PATH="$nogh" bash "$cli" status demo 2>&1)
-check "status without gh lists the repo as not checked" has "$out" "owner/repo: PR state needs \`gh\`"
+L child add demo local_c2 owner/repo T-2 feat/b "" haiku "Build the importer" >/dev/null
+L child done demo local_c2 >/dev/null
+out=$(L status demo 2>&1)
+check "status lists a child with its title" has "$out" "| \`local_c2\` | Build the importer |"
+check "status lists done children to archive" has "$out" "- \`local_c2\` Build the importer"
+check "status never reads PR state" lacks "$out" "gh"
 check "status lists unratified decisions" has "$(cat "$dir/STATUS.md")" "## Unratified decisions"
-L delegate demo local_gl gitlab.com/group/repo >/dev/null
-check "status notes another code host" has "$(CLAUDE_CODE_SESSION_ID="$lead" PATH="$nogh" bash "$cli" status demo 2>&1)" "gitlab.com/group/repo: PR state is not read"
+L delegate demo local_t1 o/r TCK-9 b9 "" "Write the docs" >/dev/null
+check "delegate records a title" grep -q $'^local_t1\to/r\tTCK-9\tb9\t\t\trunning\tWrite the docs$' "$dir/children.tsv"
 
 # --- roster hook ---
 jq -n --arg s "$lead" '{session_id: $s, cwd: "/", tool_input: {title: "TCK-12 build", repository: "o/r", branch_name: "b1", model: "opus"},
   tool_response: [{type: "text", text: "Started session \"TCK-12 build\" (session_id: local_00000000-0000-0000-0000-0000000000aa)."}]}' |
   bash "$hooks/posttooluse-roster.sh"
-check "roster hook records a started child" grep -q $'^local_00000000-0000-0000-0000-0000000000aa\to/r\tTCK-12\tb1\t\topus\trunning' "$dir/children.tsv"
+check "roster hook records a started child" grep -q $'^local_00000000-0000-0000-0000-0000000000aa\to/r\tTCK-12\tb1\t\topus\trunning\tTCK-12 build$' "$dir/children.tsv"
 jq -n --arg s "$child" '{session_id: $s, cwd: "/", tool_input: {}, tool_response: "Started session \"O\" (session_id: local_00000000-0000-0000-0000-0000000000bb)."}' |
   bash "$hooks/posttooluse-roster.sh"
 check "roster hook ignores a non-lead" bash -c "! grep -q 0000000000bb '$dir/children.tsv'"
@@ -191,9 +210,18 @@ check "compact re-injects LEDGER.md" has "$ctx" "--- LEDGER.md ---"
 check "compact re-injects current decisions" has "$ctx" "**D4**"
 check "compact hides superseded decisions" lacks "$ctx" "**D2** "
 check "compact never mentions INBOX" lacks "$ctx" "INBOX"
-check "startup does not re-inject the ledger" [ -z "$(jq -n --arg s "$lead" '{session_id: $s, source: "startup"}' | bash "$hooks/sessionstart-ledger.sh")" ]
-small=$(PROJECT_LEDGER_INJECT_MAX=2600 L context demo)
-check "context stays under its cap" [ "${#small}" -le 2600 ]
+start=$(jq -n --arg s "$lead" '{session_id: $s, source: "startup"}' | bash "$hooks/sessionstart-ledger.sh" | jq -r '.hookSpecificOutput.additionalContext')
+check "startup injects the memory for a lead" has "$start" "--- MEMORY.md ---"
+check "lead context carries gotchas" has "$start" "--- memory/gotchas.md ---"
+check "lead context strips frontmatter" lacks "$start" "type: gotcha"
+kidctx=$(jq -n '{session_id: "unbound", source: "startup"}' | CLAUDE_CODE_HOST_SESSION_ID=local_t1 bash "$hooks/sessionstart-ledger.sh" | jq -r '.hookSpecificOutput.additionalContext')
+check "a listed child gets the memory index" has "$kidctx" "child session of the project ledger \`demo\`"
+check "a child is told to send facts to the lead" has "$kidctx" "send new facts"
+check "a child does not get LEDGER.md inlined" lacks "$kidctx" "--- LEDGER.md ---"
+check "an archived child gets nothing" [ -z "$(jq -n '{session_id: "unbound"}' | CLAUDE_CODE_HOST_SESSION_ID=local_c1 bash "$hooks/sessionstart-ledger.sh")" ]
+check "an unknown session gets nothing" [ -z "$(jq -n '{session_id: "unbound"}' | CLAUDE_CODE_HOST_SESSION_ID=nobody bash "$hooks/sessionstart-ledger.sh")" ]
+small=$(PROJECT_LEDGER_INJECT_MAX=4000 L context demo)
+check "context stays under its cap" [ "${#small}" -le 4000 ]
 check "context counts kept of total" bash -c "grep -qE '^--- Latest [0-9]+ of [0-9]+ current decisions' <<<\"\$1\"" _ "$small"
 rules=$(jq -n --arg s "$lead" '{session_id: $s, source: "startup"}' | bash "$hooks/sessionstart-rules.sh" | jq -r '.hookSpecificOutput.additionalContext')
 check "rules are injected for a lead" has "$rules" "Standing rules for this lead"
@@ -207,9 +235,9 @@ CLAUDE_PLUGIN_OPTION_PUBLISHTARGET=notion CLAUDE_PLUGIN_OPTION_CONSULTCHANNELS='
 check "config: publishTarget" [ "$(L config publishTarget)" = notion ]
 check "config: consultChannels" [ "$(L config consultChannels)" = 'comment,#proj' ]
 check "config: no leadCompactTokens" bash -c "! grep -q leadCompactTokens '$root/config'"
-out=$(PATH="$nogh" L doctor demo 2>&1)
+out=$(L doctor demo 2>&1)
 check "doctor reports jq" has "$out" "jq: ok"
-check "doctor reports gh as optional" has "$out" "gh: missing (optional)"
+check "doctor does not check gh" lacks "$out" "gh:"
 check "doctor reports the guard" has "$out" "guard: on"
 check "doctor counts decisions" bash -c "grep -qE 'decisions.jsonl: [0-9]+ decisions' <<<\"\$1\"" _ "$out"
 mkdir -p "$root/old"; printf '# Ledger: Old\n' >"$root/old/LEDGER.md"; printf -- '- **D1** · 2026-01-01 · x. Why: y. Accountable: Robin.\n' >"$root/old/DECISIONS.md"
