@@ -1,12 +1,12 @@
 # claude-marketplace
 
-Open source Claude Code plugins from Evil Brett Designs, released under the MIT License.
+Open source Claude Code plugins from gtibrett, released under the MIT License.
 
 ## Install
 
 ```bash
-/plugin marketplace add evilbrettdesigns/claude-marketplace
-/plugin install fontawesome@evilbrettdesigns
+/plugin marketplace add gtibrett/claude-marketplace
+/plugin install fontawesome@gtibrett
 ```
 
 Or add it to a project's `.claude/settings.json`:
@@ -14,10 +14,10 @@ Or add it to a project's `.claude/settings.json`:
 ```json
 {
   "extraKnownMarketplaces": {
-    "evilbrettdesigns": {
+    "gtibrett": {
       "source": {
         "source": "github",
-        "repo": "evilbrettdesigns/claude-marketplace"
+        "repo": "gtibrett/claude-marketplace"
       }
     }
   }
