@@ -26,9 +26,7 @@ Report problems as issues on this repository.
 - **The Claude desktop app.** Leads delegate through its sessions; the CLI alone is not supported.
 - **`jq`.** Decisions are stored as JSON, so `decide` fails without it, and every hook silently
   does nothing (no guard, no re-injection).
-- **Optional: the plugin's mods enabled.** The `statusline` mod shows a session's role in its
-  ledger above the prompt; the `ledger-pane` mod docks the ledger beside the chat. Both need
-  Claude Code 2.1.287 or later.
+- **Optional: the plugin's mods enabled.** They were built and tested against Claude Code 2.1.332; the 2.3 surfaces (the cell beside the prompt, mode labels, right-click rows, notifications) may be missing from older builds. See [Mods](#mods).
 - **Optional: a connector for your publish target**, when `publishTarget` is not `disk` (the
   Notion connector for `notion`). Without it the publisher says so and asks you to enable it.
 
@@ -112,6 +110,38 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
   what you would change. A memory file opens inside the pane, since the desktop app will not open files outside a
   session's folders and the ledger lives under `~/.claude`. PR state is not shown: the app's CI pane tracks the PRs the lead watches. Without
   the mod, it opens `MEMORY.md` in the Files pane.
+
+## Mods
+
+The plugin's hooks module draws these. Each one shows only in a session bound to a ledger.
+
+- **Role label** (`statusline`). The session's role in its ledger: `LEAD`, `SUB` or `CHILD`. The
+  `roleLabel` option picks where it shows on the terminal and the desktop Code tab: `beside` (the
+  default) is a small cell to the right of the prompt holding the role alone; `mode` adds it to the
+  footer's mode labels, as in `auto | LEAD`; `band` is the row above the prompt with the slug, a
+  link to the lead outside the desktop app, and a child's state. Mobile and VS Code have neither
+  the cell nor the mode labels, so there the band row shows whatever the option says.
+- **Ratify row** (`ratify-row`). A row above the prompt that shows only while a lead call is
+  unratified: how many, their IDs, and two buttons. **Ratify all** ratifies each by the name in
+  `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
+  with the decision, its recorded reason, its kind, who is accountable, its date and the decision it
+  replaces. **Ratify** ratifies it; **Skip** leaves it for later; **Challenge** sends it to the lead,
+  as the pane's ⨉ does, and ends the review; an answer typed under Other goes to the lead as your
+  note on that call. Closing the dialog ends the review.
+- **Right-click to memory** (`memory-menu`). In the desktop app, right-click selected text in a
+  lead session for **Record as decision**, **Save as gotcha** or **Save as requirement**. The pick
+  hands the quote to the lead, which records it with `ledger.sh decide` or adds a bullet to
+  `memory/gotchas.md` or `memory/requirements.md`, and asks you when the why or the owner is
+  unclear.
+- **Child alerts** (`child-alerts`). When a child turns blocked (waiting on you) or done, the
+  primary lead raises a native notification through your notification settings. It comes from the
+  lead session, so clicking it opens the lead. Sub-leads raise none. The lead looks at
+  `children.tsv` after each of its own Bash calls and every 20 seconds while idle (a file stat; it
+  reads the file only when it changed). The `childAlerts` option turns them off. A surface that
+  cannot raise a notification shows a toast instead.
+- **Ledger pane** (`ledger-pane`). See the `ledger` skill above. Minimized in the desktop app, the
+  pane is a widget with a two-line glance: the slug, then children done, children waiting on you,
+  unratified calls and open questions.
 
 ## Ledger files
 
@@ -215,6 +245,8 @@ Set under the `project@evilbrettdesigns` key in plugin options:
 | `publishTarget` | `disk` | `disk`, or an adapter such as `notion` |
 | `ledgerPublishParent` | empty | Page or folder the published ledger goes under (a Notion page URL for `notion`); empty publishes nowhere but disk |
 | `consultChannels` | empty | Comma-separated channels to consult people in, in order (for example `comment,#project,dm`) |
+| `childAlerts` | on | Notify the primary lead when a child turns blocked or done |
+| `roleLabel` | `beside` | Where the role shows on the terminal and desktop: `beside`, `mode` or `band` |
 
 A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config [key]` prints them.
 
@@ -236,6 +268,17 @@ bash plugins/project/hooks/tests/ask-mode.test.sh
 ```
 
 ## Changelog
+
+- **2.3.0** — More of the interface carries the project.
+  - The role moves out of the band: by default a cell beside the prompt shows `LEAD`, `SUB` or
+    `CHILD`, and `roleLabel: mode` shows it in the footer as `auto | LEAD` instead. `band` keeps
+    the 2.2 row. Mobile and VS Code keep the row.
+  - A ratify row above the prompt while lead calls are unratified, with Ratify all and a Review
+    that asks one AskUserQuestion per call.
+  - Right-click rows in the desktop app record selected text as a decision, gotcha or requirement.
+  - Child alerts: a native notification in the primary lead when a child turns blocked or done,
+    with a `childAlerts` option to turn them off.
+  - The minimized pane (a desktop widget) shows a glance instead of the full pane.
 
 - **2.2.0** — `/project:ask`, a read-only turn.
   - The new `ask` skill answers a question about the project from the ledger, its memory and

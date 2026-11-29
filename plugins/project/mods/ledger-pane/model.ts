@@ -22,9 +22,9 @@ function parse(text: string): { decisions: Decision[]; ratified: Set<string>; su
 }
 
 // What a pane row shows of a decision.
-export type DecisionItem = { id: string; date: string; kind: string; decision: string; why: string; accountable: string }
+export type DecisionItem = { id: string; date: string; kind: string; decision: string; why: string; accountable: string; supersedes: string }
 
-const item = (d: Decision): DecisionItem => ({ id: d.id, date: d.date, kind: d.kind, decision: d.decision, why: d.why, accountable: d.accountable })
+const item = (d: Decision): DecisionItem => ({ id: d.id, date: d.date, kind: d.kind, decision: d.decision, why: d.why, accountable: d.accountable, supersedes: d.supersedes })
 
 // The dim second line of a decision row.
 export const decisionMeta = (d: DecisionItem) => [d.date, d.kind, `Accountable: ${d.accountable}`].filter(Boolean).join(' · ')
@@ -45,6 +45,14 @@ export function unratifiedDecisions(text: string): DecisionItem[] {
   const { decisions, ratified, superseded } = parse(text)
 
   return decisions.filter(d => d.accountable === 'lead' && !ratified.has(d.id) && !superseded.has(d.id)).map(item)
+}
+
+// The text of each decision an unratified call replaces, by ID, so a review can show what the call changes.
+export function replacedDecisions(text: string): Record<string, string> {
+  const { decisions } = parse(text)
+  const wanted = new Set(unratifiedDecisions(text).map(d => d.supersedes).filter(Boolean))
+
+  return Object.fromEntries(decisions.filter(d => wanted.has(d.id)).map(d => [d.id, d.decision]))
 }
 
 // children.tsv rows: session, repo, ticket, branch, pr, model, state, title; a header starts with #.
@@ -175,4 +183,19 @@ export function questionMarkdown(q: string): string {
   const m = /^(Q\d+)\b[\s:.·-]*(.*)$/.exec(q)
 
   return m ? `**${m[1]}** ${m[2]}` : q
+}
+
+// The two lines a minimized pane (a desktop widget) shows: the slug, then the sections' counts that need the person.
+export function widgetGlance(v: { slug: string; children: ChildItem[]; unratified: DecisionItem[]; openQuestions: string[] }): { title: string; detail: string } {
+  const live = v.children.filter(c => c.state !== 'archived')
+  const done = live.filter(c => c.state === 'done').length
+  const waiting = live.filter(c => c.state === 'waiting').length
+  const parts = [
+    `${done}/${live.length} done`,
+    waiting ? `${waiting} waiting on you` : '',
+    v.unratified.length ? `${v.unratified.length} unratified` : '',
+    v.openQuestions.length ? `${v.openQuestions.length} open questions` : '',
+  ]
+
+  return { title: v.slug, detail: parts.filter(Boolean).join(' · ') }
 }

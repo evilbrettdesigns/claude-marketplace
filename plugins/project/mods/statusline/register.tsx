@@ -1,15 +1,62 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface as Engine, Register } from 'claude-code'
+import type { EngineInterface as Engine, PluginOptions, Register } from 'claude-code'
 
-import { SESSION_LINK, lineFor, parseChildren, parseLeads } from './model'
+import { SESSION_LINK, lineFor, modeLabel, parseChildren, parseLeads, roleName } from './model'
 import type { StatusLine } from '../../types'
 
 const line = atom({ plugin: 'project', key: 'statusLine' } as const, null as StatusLine | null, { shape: 'line-2' })
 
-// One row above the prompt: the session's role in its ledger on the left (LEAD, SUB or CHILD) with the slug,
-// and a child's state on the right. A sub-lead's or child's slug links to its lead's session.
-export const register: Register = on => {
+// Where the session's role shows. `beside` (the default) is a cell beside the prompt holding only the role;
+// `mode` adds it to the footer's mode labels as `auto | LEAD`; `band` is the row above the prompt.
+// Mobile and VS Code raise neither the cell nor the mode labels, so there the band row shows whatever the setting.
+export const ROLE_LABELS = ['beside', 'mode', 'band'] as const
+export type RoleLabel = (typeof ROLE_LABELS)[number]
+
+export function roleLabel(options: PluginOptions): RoleLabel {
+  const v = options.roleLabel
+
+  return (ROLE_LABELS as readonly unknown[]).includes(v) ? (v as RoleLabel) : 'beside'
+}
+
+const hasFooter = (surface: string) => surface === 'terminal' || surface === 'desktop'
+
+export const register: Register = (on, options) => {
+  const where = roleLabel(options)
+
+  // The cell beside the prompt: the role alone, a steady width, gone when there is no room for it.
+  if (where === 'beside') {
+    on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+      const current = await read($, line)
+      if (!current) return next(e)
+      const name = roleName(current)
+      if (e.props.maxColumns < name.length) return next(e)
+      const { Text } = $.ui.resolve(e)
+
+      return <Text bold dimColor>{name}</Text>
+    })
+  }
+
+  // The footer's mode labels, as `auto | LEAD`: the engine's labels as it joins them, then the role.
+  if (where === 'mode') {
+    on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+      const current = await read($, line)
+      if (!current) return next(e)
+      const { Box, Text } = $.ui.resolve(e)
+      const modes = modeLabel(e.props.modes)
+
+      return (
+        <Box>
+          {modes ? <Text dimColor>{`${modes} | `}</Text> : null}
+          <Text bold dimColor>{roleName(current)}</Text>
+        </Box>
+      )
+    })
+  }
+
+  // One row above the prompt: the session's role in its ledger on the left (LEAD, SUB or CHILD) with the slug,
+  // and a child's state on the right. A sub-lead's or child's slug links to its lead's session.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (where !== 'band' && hasFooter(e.surface)) return next(e)
     const current = await read($, line)
     if (!current || e.props.hasSurvey) return next(e)
     const { Box, Link, Text } = $.ui.resolve(e)
@@ -17,13 +64,12 @@ export const register: Register = on => {
     const target = current.kind === 'child' ? current.leadDesktopId : current.parentDesktopId
     // The desktop surface draws only https links, so there the slug stays plain text.
     const slug = target && e.surface !== 'desktop' ? <Link href={`${SESSION_LINK}${target}`} label={`${current.slug} ↗`} /> : <Text>{current.slug}</Text>
-    const name = current.kind === 'child' ? 'CHILD' : current.role === 'sub-lead' ? 'SUB' : 'LEAD'
 
     return (
       <Box flexDirection="column" paddingX={1}>
         <Box justifyContent="space-between" gap={16} alignItems="center">
           <Box gap={2} alignItems="center">
-            <Text size="caption" bold dimColor>{name}</Text>
+            <Text size="caption" bold dimColor>{roleName(current)}</Text>
             <Text size="caption">{slug}</Text>
           </Box>
           {current.kind === 'child' ? <Text size="caption" bold dimColor>{current.state}</Text> : null}

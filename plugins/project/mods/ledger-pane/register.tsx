@@ -1,15 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register, RenderChildren } from 'claude-code'
 
+import { ratifyDecision } from './actions'
 import { ICONS, STATE_ICON } from './icons'
 import type { IconName } from './icons'
-import { DEFAULT_COLLAPSED, age, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, openQuestions, questionMarkdown, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
+import { DEFAULT_COLLAPSED, age, widgetGlance, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, openQuestions, questionMarkdown, parseChildRows, parseMemoryIndex, replacedDecisions, subLeads, unratifiedDecisions } from './model'
 import type { LedgerDecision, LedgerPaneUi, LedgerView } from '../../types'
 
 const PANE = 'ledger'
 const FILES = ['MEMORY.md', 'LEDGER.md', 'decisions.jsonl', 'children.tsv', 'leads', 'publish', 'purity-guard']
 const SESSION_LINK = 'claude://claude.ai/epitaxy/'
-const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-5' })
+const view = atom({ plugin: 'project', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-6' })
 const paneUi = atom({ plugin: 'project', key: 'ledgerPaneUi' } as const, { tab: 'children', collapsed: DEFAULT_COLLAPSED, preview: null } as LedgerPaneUi, { shape: 'ui-2' })
 
 // The engine has no file-watch event, so the pane refreshes when something that can change the ledger happens:
@@ -53,6 +54,19 @@ export const register: Register = on => {
     const { Box, Text, Button, Markdown } = els
     const current = await read($, view)
     if (!current) return <Text dimColor>No ledger bound to this session.</Text>
+    // Minimized on the desktop the pane is a widget, which clicks may not reach: a glance of the same sections, nothing to press.
+    if (e.props.placement === 'widget') {
+      const glance = widgetGlance(current)
+
+      return (
+        <Box flexDirection="column">
+          <Text bold>{glance.title}</Text>
+          <Text size="caption" dimColor>
+            {glance.detail}
+          </Text>
+        </Box>
+      )
+    }
     const ui = await read($, paneUi)
     const now = await $.clock.now()
     const setTab = (tab: LedgerPaneUi['tab']) => () => update($, paneUi, u => ({ ...u, tab, preview: null }))
@@ -136,13 +150,8 @@ export const register: Register = on => {
         </Box>
       )
     }
-    // Ratify runs `ledger.sh ratify` as this lead session, by the name git knows the person by.
     const ratify = (d: LedgerDecision) => async () => {
-      const env = await $.process.hookEnv()
-      const cli = `${env.CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh`
-      const who = (await $.process.run(['git', 'config', 'user.name']).catch(() => undefined))?.stdout.trim() || 'user'
-      const out = await $.process.run(['bash', cli, 'ratify', current.slug, d.id, '--by', who], { env }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
-      $.ui.toast(out.exitCode === 0 ? `Ratified ${d.id} by ${who}.` : `Could not ratify ${d.id}: ${out.stderr.trim() || out.stdout.trim()}`)
+      await ratifyDecision($, current.slug, d)
       await refresh($)
     }
     // Challenge hands the call to the lead in this session, so the person argues it there.
@@ -271,6 +280,7 @@ export async function refresh($: Engine): Promise<void> {
         subLeads: subLeads(await text('leads')),
         decisions: currentDecisions(decisionsText),
         unratified: unratifiedDecisions(decisionsText),
+        replaced: replacedDecisions(decisionsText),
         openQuestions: openQuestions(ledger),
         publishedUrl: (await text('publish')).trim(),
         guard: stats[FILES.indexOf('purity-guard')] !== undefined,
