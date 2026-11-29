@@ -3,7 +3,7 @@ import type { EngineInterface as Engine, Register, RenderChildren } from 'claude
 
 import { ICONS, STATE_ICON } from './icons'
 import type { IconName } from './icons'
-import { DEFAULT_COLLAPSED, age, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
+import { DEFAULT_COLLAPSED, age, challengePrompt, childLabel, currentDecisions, decisionMeta, decisionsTable, fileLink, previewText, groupChildren, numberedList, openQuestions, parseChildRows, parseMemoryIndex, subLeads, unratifiedDecisions } from './model'
 import type { LedgerDecision, LedgerPaneUi, LedgerView } from '../../types'
 
 const PANE = 'ledger'
@@ -179,7 +179,7 @@ export const register: Register = on => {
           ),
         )}
         {group('Unratified lead calls', current.unratified.length, () => current.unratified.map(unratifiedRow))}
-        {group('Open questions', current.openQuestions.length, () => current.openQuestions.map((q, i) => row(`q:${i}`, 'question', <Markdown text={q} />)))}
+        {group('Open questions', current.openQuestions.length, () => <Markdown text={numberedList(current.openQuestions)} />)}
         {group('Current decisions', current.decisions.length, () => (
           <Markdown text={decisionsTable(current.decisions, new Set(current.unratified.map(u => u.id)))} />
         ))}

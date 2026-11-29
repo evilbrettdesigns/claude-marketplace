@@ -100,7 +100,7 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
   sub-leads. Each row has a state icon, the child's title and a line with its ticket, model and
   state; outside the desktop app the title links to the child's session.
   **Context**: Memory (each file with its type and age), Unratified lead calls, Open questions
-  (from `LEDGER.md`), Current decisions as a table, and the ledger (its path, the guard and the
+  (from `LEDGER.md`, numbered in table order so you can say "question 3"), Current decisions as a table, and the ledger (its path, the guard and the
   published page). Each unratified lead call has two buttons on the right: **✓** ratifies it
   (`ledger.sh ratify`, by the name in `git config user.name`), and **⨉** challenges it by
   sending the call and its recorded reason to the lead, which lays out the context and asks

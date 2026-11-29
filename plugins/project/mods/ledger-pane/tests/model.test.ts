@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { PREVIEW_MAX, age, challengePrompt, childLabel, decisionsTable, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
+import { PREVIEW_MAX, numberedList, age, challengePrompt, childLabel, decisionsTable, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
 
 const row = (id: string, accountable: string, extra: Record<string, string> = {}) =>
   JSON.stringify({ id, date: '2026-11-16', kind: '', decision: `${id}.`, why: 'x.', accountable, consulted: '', from: '', supersedes: '', ...extra })
@@ -94,5 +94,9 @@ describe('ledger pane model', () => {
     expect(p).toContain('challenge D2')
     expect(p).toContain('Recorded why: x.')
     expect(p).toContain('Do not ratify or supersede it')
+  })
+
+  test('open questions are numbered in table order', () => {
+    expect(numberedList(['Ship Friday?', 'Which DB?'])).toBe('1. Ship Friday?\n2. Which DB?')
   })
 })

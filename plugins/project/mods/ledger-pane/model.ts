@@ -169,3 +169,6 @@ export function challengePrompt(d: DecisionItem): string {
     'Before I decide, lay out the context: what led to the call, the options you weighed, and what already depends on it. Then ask me what I would change. Do not ratify or supersede it until I answer.',
   ].join('\n')
 }
+
+// Open questions numbered in LEDGER.md's table order, so "question 3" names one row for the person and the lead alike.
+export const numberedList = (items: string[]) => items.map((q, i) => `${i + 1}. ${q}`).join('\n')
