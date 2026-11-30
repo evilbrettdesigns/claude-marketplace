@@ -579,7 +579,7 @@ ledger_doctor() {
   else
     echo "  standing rules: missing (hooks/lead-rules.md)"
   fi
-  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows, $(grep -c . "$dir/children.sessions" 2>/dev/null || echo 0) with a recorded session id"; else echo "  children.tsv: missing"; fi
+  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows, $(grep -c . "$dir/children.sessions" 2>/dev/null || echo 0) with a recorded session id (a fallback, needed only when hooks cannot see a child's desktop id)"; else echo "  children.tsv: missing"; fi
   if [ -f "$dir/.relay-last" ]; then echo "  relay hook: last message $(cut -f1 "$dir/.relay-last"), from $(cut -f2 "$dir/.relay-last"), status $(cut -f3 "$dir/.relay-last")"
   else echo "  relay hook: no subordinate message seen yet"; fi
   if [ -f "$dir/.relay-send-last" ]; then echo "  relay guard: last subordinate send $(cut -f1 "$dir/.relay-send-last"), tool $(cut -f2 "$dir/.relay-send-last"), fields $(cut -f3 "$dir/.relay-send-last")"

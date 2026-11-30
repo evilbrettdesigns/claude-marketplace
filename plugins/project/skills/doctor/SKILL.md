@@ -17,6 +17,8 @@ and the fix it prints. Read the relay lines this way:
 
 - `relay hook: no subordinate message seen yet` after a child has messaged the lead: the app did
   not run prompt hooks for that message.
+- Few children with a recorded session id is normal while the last send shows a desktop id; it
+  is not a problem to report.
 - `last send by any session` with sender `unrecognized` from a child: the child is not in
   `children.tsv` or has no recorded session id. Have it run
   `ledger.sh child state <slug> "$CLAUDE_CODE_HOST_SESSION_ID" running` once.
