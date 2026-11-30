@@ -343,7 +343,7 @@ ledger_relay_rules() { # <child|sublead> <slug>
   [ "$1" = sublead ] && icon=🆂
   cli="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ledger.sh"
   refs="$(cd "$(dirname "${BASH_SOURCE[0]}")/../references" 2>/dev/null && pwd || echo references)"
-  printf 'Messages to the lead are one line, `%s <your session title>: <status>` (title as a link only when this session has an https URL), and only for what the user must act on or know: `Needs you` (question below, in relay-template.md shape), `Decided: <D#> <short>`, `PR opened: <link>`, `Done: <PR link>`, `Blocked: <why>`, `Failed: <why>`, plus `Noted: <requirement|gotcha|reference> <fact>` and `Reply: <answer>` to a question the lead asked. Never message the lead to say you are working, researching, investigating, or waiting on CI or review: set your row instead, `bash "%s" child state %s "$CLAUDE_CODE_HOST_SESSION_ID" running|review|waiting|done`. Spec: %s/relay-lines.md.' \
+  printf 'Message the lead only for what the user must act on or know, in this shape: a header line `%s <your session title>` (the title as a link only when this session has an https URL), at most three sentences of summary, then one label line: `◆ Decide <question>` (options below), `👀 Review <what>`, `⇥ Merge <PR link>`, `✎ Apply <step>`, `⊘ Blocked <why>`, `‼️ Failed <why>`, `🖈 Decided <short>`, `ⓘ FYI <fact>` or `✓ Done <what>`. For the lead only, end with a bare `PR opened <link>`, `Noted <requirement|gotcha|reference> <fact>` or `Reply <answer>`. Never message the lead to say you are working, researching, investigating, or waiting on CI or review: set your row instead, `bash "%s" child state %s "$CLAUDE_CODE_HOST_SESSION_ID" running|review|waiting|done`. Spec: %s/relay-lines.md.' \
     "$icon" "$cli" "$2" "$refs"
 }
 

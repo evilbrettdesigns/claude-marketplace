@@ -167,38 +167,52 @@ record decisions; record requirements, gotchas and references in memory the turn
 watch each child's PR with auto-fix off and leave auto-fix to the child; every question to the user follows the
 [relay template](references/relay-template.md); record settled decisions the same turn; never
 suggest `/clear`; answer automated events with a silent ledger update, and post one line only when
-the user must act or know (see [Relay lines](#relay-lines)).
+the user must act or know (see [Relay format](#relay-format)).
 
-## Relay lines
+## Relay format
 
-Children and sub-leads message their lead only for what you must act on or know, as one line:
-`<icon> <session title>: <status>`, with 🅲 for a child, 🆂 for a sub-lead and 🅻 for the lead.
-The title links to the session only when it has an https URL (the desktop app opens no other
-links); otherwise it is plain text. The full spec is
+Children and sub-leads message their lead only for what you must act on or know, in one shape: a
+header with the source icon and session title (🅲 child, 🆂 sub-lead, 🅻 the lead), at most three
+sentences of summary, and a label line. The title links to the session only when it has an https
+URL (the desktop app opens no other links); otherwise it is plain text. The full spec is
 [references/relay-lines.md](references/relay-lines.md).
 
-| Status | Reaches you | What the lead does |
+```
+🅲 Report: ingest success since launch
+
+Ingest ran 17 times since 2026-05-17 (13 green, 4 red). One green run skipped the cache
+refresh because CRON_SECRET was unset.
+
+👀 Review notes/ingest-success-report.md
+```
+
+| Label | Reaches you | Meaning |
 |---|---|---|
-| `Needs you` | yes, as a relay-template ask | relays the question |
-| `Decided: D<n> <short>` | yes | records a child's call with `decide --from` |
-| `Done: <PR link>` | yes | sets the row to done |
-| `Blocked: <why>`, `Failed: <why>` | yes | sets the row to waiting |
-| `PR opened: <link>` | no | watches the PR with auto-fix off, so the CI pane tracks it |
-| `Noted: <fact>` | no | records the requirement, gotcha or reference in memory |
-| `Reply: <answer>` | no | uses the answer to its own question |
+| ◆ Decide | yes, with the options | pick one |
+| 👀 Review | yes | look at a report, PR or doc |
+| ⇥ Merge | yes | a PR is green and ready |
+| ✎ Apply | yes | a manual step for you |
+| ⊘ Blocked | yes | stopped; what would unblock it |
+| ‼️ Failed | yes | gave up; what was tried |
+| 🖈 Decided | yes | a decision was recorded (a child's with `decide --from`) |
+| ⓘ FYI | yes | worth knowing, nothing to do |
+| ✓ Done | yes | finished, nothing for you |
+| `PR opened` | no | the lead watches the PR with auto-fix off, so the CI pane tracks it |
+| `Noted` | no | the lead records the requirement, gotcha or reference in memory |
+| `Reply` | no | an answer to the lead's own question |
 
 Progress (working, researching, investigating, waiting on CI or review) is never sent. The child
 sets its own row with `ledger.sh child state <slug> <its desktop id> running|review|waiting|done`
 (a child may set only its own row), and the pane, the band and child alerts show it. The lead
 answers anything that is not posted with a silent ledger update, and never replies to or
-acknowledges a status message. A sub-lead relays its children's `Needs you`, `Blocked`, `Failed`
-and `Done` up as its own 🆂 line.
+acknowledges a status message. A sub-lead relays its children's posts up under its own 🆂
+header.
 
 Standing rules alone did not keep a lead quiet, so a `UserPromptSubmit` hook acts on each message
 as it arrives. A message from another session reaches the lead wrapped in
 `<cross-session-message from="…">`; when the sender is a child or sub-lead of the lead's ledger,
-the hook reads its relay line and tells the lead, for that message only, what to post: the exact
-line, the relay-template ask, or nothing at all. Pure progress also sets the child's row in the
+the hook reads its label line and tells the lead, for that message only, what to post (the header,
+summary and label line) or that it posts nothing. Pure progress also sets the child's row in the
 hook itself, so the lead has nothing to do. Typed prompts and messages from anyone else pass
 untouched. `ledger.sh doctor` shows when the hook last saw a subordinate message, and the tool and
 fields of the last message a subordinate sent. If the first says none after a child has messaged
@@ -219,9 +233,9 @@ rules send them to `lead-runner` (Haiku, no file-edit tools) to keep the lead's 
 `ledger.sh leave`, or deleting `purity-guard`, turns the guard off.
 
 **Relay.** A child (listed in `children.tsv` and not done) or a sub-lead that sends a message
-(`SendMessage`, or a connector tool ending in `send_message`) to a lead of its ledger must open it
-with its relay line and a status from the table above. Pure progress, acknowledgements, a line
-with the wrong icon, or a message with no relay line is denied with the reason and the
+(`SendMessage`, or a connector tool ending in `send_message`) to a lead of its ledger must be in the
+relay format, with a label from the table above. Pure progress, acknowledgements, a header with
+the wrong icon, or a message with no header or label line is denied with the reason and the
 `child state` command to use instead. Messages to anyone else are not checked. Hooks may not see a
 child's desktop id, so when a child records itself or sets its own row, `children.sessions` maps
 that row to its session id, and the guard finds the child by either. The guard cannot
@@ -312,16 +326,17 @@ bash plugins/project/hooks/tests/relay.test.sh
 ## Changelog
 
 - **2.4.0** — Quieter lead channel.
-  - Children and sub-leads message the lead with one relay line, `🅲|🆂 <title>: <status>`, and
-    only for Needs you, Decided, Done, Blocked, Failed, PR opened, Noted and Reply. Progress goes
-    to the child's own row in `children.tsv`, which a child may now set itself.
-  - The guard denies a message to the lead that is pure progress or has no relay line.
+  - Children and sub-leads message the lead in one format: a `🅲` or `🆂` header with the session
+    title, at most three sentences, and a label line (◆ Decide, 👀 Review, ⇥ Merge, ✎ Apply,
+    ⊘ Blocked, ‼️ Failed, 🖈 Decided, ⓘ FYI, ✓ Done, or `PR opened`, `Noted` and `Reply` for the
+    lead only). Progress goes to the child's own row in `children.tsv`, which a child may now set
+    itself.
+  - The guard denies a message to the lead that is pure progress or not in the format.
   - A new `UserPromptSubmit` hook pairs each subordinate message that reaches a lead with exactly
-    what to post (one line or nothing), and sets the row for pure progress. `doctor` shows when it
-    last fired.
-  - The standing rules keep the lead silent on everything but Needs you, Decided, Done, Blocked
-    and Failed, with no acknowledgements; the lead's own lines use 🅻. The brief and relay
-    templates use the new line.
+    what to post, or nothing, and sets the row for pure progress. `doctor` shows when it last
+    fired and which tool the last subordinate send used.
+  - The standing rules keep the lead silent on everything else, with no acknowledgements; the
+    lead's own posts use 🅻. The brief and relay templates use the new format.
 
 - **2.3.0** — More of the interface carries the project.
   - The band keeps the role and slug, and while lead calls are unratified it adds their count, ✓ All

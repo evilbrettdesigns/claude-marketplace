@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # UserPromptSubmit in a lead: a message from a child or sub-lead arrives as a prompt wrapped in
 # <cross-session-message from="..." ...>. Standing rules alone did not keep the lead quiet, so this
-# tells the lead, for that one message, exactly what to post: one line, or nothing. Pure progress
+# tells the lead, for that one message, exactly what to post (header, summary, label line) or nothing. Pure progress
 # also sets the sender's row here, so the lead has nothing to do. Any other prompt passes untouched.
 
 set -uo pipefail
@@ -37,24 +37,33 @@ done
 [ -n "$role" ] || exit 0
 [ -n "$title" ] || title=$(attr from-name)
 icon=🅲; [ "$role" = sublead ] && icon=🆂
-line="${body%%$'\n'*}"
+header="$icon $title"
+label=$(relay_label_line "$body" | cut -f2-)
 
 silent="Then end this turn with no text at all: nothing to the user, no reply or acknowledgement to the sender."
 status=$(relay_status "$body")
 # Proof the hook fires for messages from other sessions; ledger.sh doctor shows it.
 printf '%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$title" "$status" >"$dir/.relay-last" 2>/dev/null
+set_row() { [ "$role" = child ] && ( ledger_child_upsert "$slug" "$sender" "" "" "" "" "" "$1" ) >/dev/null 2>&1; return 0; }
+post() { # <label line>
+  printf 'Post exactly this shape and nothing else: the line `%s`, a blank line, at most three sentences of summary from the message (none if it has none), a blank line, then `%s`.' "$header" "$1"
+}
 case "$status" in
   progress)
-    [ "$role" = child ] && { if [[ "$line" =~ Waiting ]]; then st=review; else st=running; fi
-      ( ledger_child_upsert "$slug" "$sender" "" "" "" "" "" "$st" ) >/dev/null 2>&1; }
-    say="Relay: pure progress from $icon $title; its row is already updated. Do nothing. $silent" ;;
-  pr) say="Relay: PR opened by $icon $title. Bind it (set_monitor, auto_fix false) and record it in children.tsv. $silent" ;;
-  noted) say="Relay: a fact from $icon $title. Record it in the project memory and run ledger.sh memory. $silent" ;;
-  reply) say="Relay: an answer from $icon $title to your own question. Use it. $silent" ;;
-  needs) say="Relay: $icon $title needs the user. Post only the relay-template ask, opening with \`$line\`. No other text." ;;
-  decided) say="Relay: a decision from $icon $title. $([ "$role" = child ] && echo "Record it with ledger.sh decide --from $sender. ")Post exactly one line, \`$icon $title: Decided: D<n> <short>\`, and nothing else." ;;
-  done | blocked | failed) say="Relay: set the row of $icon $title, then post exactly this one line and nothing else: \`$line\`." ;;
-  *) say="Relay: a message from $icon $title with no relay line. Record any fact or state change silently. If, and only if, the user must act or decide, post one line \`$icon $title: Needs you\` with the relay-template ask; otherwise $silent" ;;
+    if [[ "$body" =~ Waiting ]]; then set_row review; else set_row running; fi
+    say="Relay: pure progress from $header; its row is already updated. Do nothing. $silent" ;;
+  pr) say="Relay: PR opened by $header. Bind it (set_monitor, auto_fix false) and record it in children.tsv. $silent" ;;
+  noted) say="Relay: a fact from $header. Record it in the project memory and run ledger.sh memory. $silent" ;;
+  reply) say="Relay: an answer from $header to your own question. Use it. $silent" ;;
+  decide) set_row waiting
+    say="Relay: $header needs a decision. $(post "$label") Then list the options in relay-template.md shape." ;;
+  decided)
+    say="Relay: a decision from $header. $([ "$role" = child ] && echo "Record it with ledger.sh decide --from $sender, then use its D number. ")$(post "🖈 Decided D<n> <short>")" ;;
+  apply | blocked | failed) set_row waiting; say="Relay: $header. $(post "$label")" ;;
+  merge) set_row review; say="Relay: $header. $(post "$label")" ;;
+  done | review) set_row done; say="Relay: $header. $(post "$label")" ;;
+  fyi) say="Relay: $header. $(post "$label")" ;;
+  *) say="Relay: a message from $header with no label line. Record any fact or state change silently. If, and only if, the user must act or decide, $(post "◆ Decide <question>" | sed 's/^Post/post/') Otherwise: $silent" ;;
 esac
 jq -n --arg c "$say" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: $c}}'
 exit 0

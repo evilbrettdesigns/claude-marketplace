@@ -45,40 +45,45 @@ C() { expect "$1" "child: $2" "$child" "local_$child" "${4:-local_$lead}" "$3"; 
 S() { expect "$1" "sub-lead: $2" "$sub" "local_$sub" "${4:-$lead}" "$3"; }
 
 # A child's statuses that reach the lead.
-C allow "Needs you with the question below" $'🅲 Build the importer: Needs you\nKeep the old CSV columns?\n1. Yes (child\'s pick)\n2. No'
-C allow "Decided after asking the user" '🅲 Build the importer: Decided: keep the CSV columns'
-C allow "PR opened" '🅲 Build the importer: PR opened: https://github.com/o/r/pull/3'
-C allow "Done with a PR link" '🅲 Build the importer: Done: https://github.com/o/r/pull/3'
-C allow "Done with a period" '🅲 Build the importer: Done. notes/importer.md'
-C allow "Done with no PR" $'🅲 Build the importer: Done\nno PR, report in notes/importer.md'
-C allow "Blocked" '🅲 Build the importer: Blocked: the staging token is missing'
-C allow "Failed" '🅲 Build the importer: Failed: the parser cannot stream'
-C allow "Noted a gotcha" '🅲 Build the importer: Noted: gotcha the API pages at 100'
-C allow "Reply to the lead" '🅲 Build the importer: Reply: branch is feat/a'
-C allow "a linked title" '🅲 [Build the importer](https://claude.ai/code/session_x): Needs you'
-C allow "a title with a colon" '🅲 Importer: phase 1: Done: https://github.com/o/r/pull/3'
-C allow "to the lead by session id" '🅲 Build the importer: Done' "$lead"
-expect deny "child: progress through a send_message connector tool" "$child" "local_$child" "local_$lead" '🅲 Build the importer: Working' mcp__ccd_session_mgmt__send_message
+H='🅲 Build the importer'
+C allow "Decide with options below" "$H"$'\n\n◆ Decide Keep the old CSV columns?\n1. Yes (child\'s pick)\n2. No'
+C allow "Review with a summary" "$H"$'\n\nIngest ran 17 times. One green run skipped the refresh.\n\n👀 Review notes/importer.md'
+C allow "Merge" "$H"$'\n\n⇥ Merge https://github.com/o/r/pull/3'
+C allow "Apply" "$H"$'\n\n✎ Apply set STAGING_TOKEN in the repo secrets'
+C allow "Blocked" "$H"$'\n\n⊘ Blocked the staging token is missing'
+C allow "Failed" "$H"$'\n\n‼️ Failed the parser cannot stream'
+C allow "Failed without the variation selector" "$H"$'\n\n‼ Failed the parser cannot stream'
+C allow "Decided after asking the user" "$H"$'\n\n🖈 Decided keep the CSV columns'
+C allow "FYI" "$H"$'\n\nⓘ FYI the API pages at 100'
+C allow "Done" "$H"$'\n\n✓ Done importer shipped behind a flag'
+C allow "PR opened, lead only" "$H"$'\nPR opened https://github.com/o/r/pull/3'
+C allow "Noted, lead only" "$H"$'\nNoted gotcha the API pages at 100'
+C allow "Reply, lead only" "$H"$'\nReply branch is feat/a'
+C allow "a bare label on the last line" "$H"$'\n\nDone importer shipped'
+C allow "a linked title" $'🅲 [Build the importer](https://claude.ai/code/session_x)\n\n👀 Review notes/a.md'
+C allow "to the lead by session id" "$H"$'\n\n✓ Done x' "$lead"
+expect deny "child: progress through a send_message connector tool" "$child" "local_$child" "local_$lead" "$H"$'\nWorking on it' mcp__ccd_session_mgmt__send_message
 
-# Pure progress and lines without the format are refused.
-C deny "Working" '🅲 Build the importer: Working'
-C deny "Researching" '🅲 Build the importer: Researching the API'
-C deny "Investigating" '🅲 Build the importer: Investigating a flaky test'
-C deny "Waiting on CI" '🅲 Build the importer: Waiting on CI'
-C deny "Waiting for PR Review" '🅲 Build the importer: Waiting for PR Review'
+# Pure progress and messages out of shape are refused.
+C deny "Working" "$H"$'\nWorking on the parser'
+C deny "Researching" "$H"$'\n\nResearching the API'
+C deny "Investigating" "$H"$'\nInvestigating a flaky test'
+C deny "Waiting on CI" "$H"$'\nWaiting on CI'
+C deny "Waiting for PR Review" "$H"$'\nWaiting for PR Review'
+C deny "old one-line progress" '🅲 Build the importer: Working'
 C deny "bare progress prose" 'Working on the parser now, will report back.'
 C deny "an acknowledgement" 'Got it, thanks!'
-C deny "no relay line" 'The importer is finished, see the PR.'
-C deny "an unknown status" '🅲 Build the importer: Halfway there'
-C deny "the sub-lead icon" '🆂 Build the importer: Done'
-C deny "the lead icon" '🅻 Build the importer: Done'
-C deny "a status before the line" $'Quick note\n🅲 Build the importer: Done'
+C deny "no header" $'The importer is finished.\n\n✓ Done x'
+C deny "no label line" "$H"$'\n\nThe importer is finished, see the PR.'
+C deny "a label word inside the summary only" "$H"$'\n\nReview of the logs is underway.\nMore soon.'
+C deny "the sub-lead icon" $'🆂 Build the importer\n\n✓ Done x'
+C deny "the lead icon" $'🅻 Build the importer\n\n✓ Done x'
 
-# A sub-lead reports to its parent as 🆂.
-S allow "Decided with a D number" '🆂 Phase two: Decided: D7 ship the importer behind a flag'
-S allow "Needs you" $'🆂 Phase two: Needs you\nCut scope to CSV only?'
-S deny "Waiting on CI" '🆂 Phase two: Waiting on CI'
-S deny "the child icon" '🅲 Phase two: Done'
+# A sub-lead reports to its parent under a 🆂 header.
+S allow "Decided with a D number" $'🆂 Phase two\n\n🖈 Decided D7 ship the importer behind a flag'
+S allow "Decide" $'🆂 Phase two\n\n◆ Decide Cut scope to CSV only?'
+S deny "Waiting on CI" $'🆂 Phase two\nWaiting on CI'
+S deny "the child icon" $'🅲 Phase two\n\n✓ Done x'
 
 # Messages that are not to a lead are left alone.
 C allow "to a sibling child" 'Working on the shared schema, hold off' "local_other"
@@ -94,11 +99,11 @@ why() { # <session> <host> <target> <message>
   payload=$(jq -n --arg s "$1" --arg to "$3" --arg m "$4" '{session_id: $s, tool_name: "SendMessage", tool_input: {to: $to, message: $m}}')
   CLAUDE_CODE_HOST_SESSION_ID="$2" bash "$guard" <<<"$payload" | jq -r '.hookSpecificOutput.permissionDecisionReason'
 }
-msg=$(why "$child" "local_$child" "local_$lead" '🅲 Build the importer: Waiting on CI')
+msg=$(why "$child" "local_$child" "local_$lead" "$H"$'\nWaiting on CI')
 [[ "$msg" == *"child state demo-proj"* ]] && pass "progress refusal names child state" || fail "progress refusal: $msg"
 msg=$(why "$child" "local_$child" "local_$lead" 'The importer is finished')
-[[ "$msg" == *"🅲 <your session title>: <status>"* ]] && pass "format refusal shows the line" || fail "format refusal: $msg"
-msg=$(why "$sub" "local_$sub" "$lead" '🅲 Phase two: Done')
+[[ "$msg" == *"🅲 <your session title>"* ]] && pass "format refusal shows the header" || fail "format refusal: $msg"
+msg=$(why "$sub" "local_$sub" "$lead" $'🅲 Phase two\n\n✓ Done x')
 [[ "$msg" == *"reports as 🆂"* ]] && pass "icon refusal names the right icon" || fail "icon refusal: $msg"
 
 # A child sets its own row; it may not set another child's or add rows.
@@ -117,11 +122,11 @@ else pass "a child's own state is still checked"; fi
 
 # The child's startup context carries the relay rules.
 ctx=$(CLAUDE_CODE_HOST_SESSION_ID="local_$child" bash "$hooks/sessionstart-ledger.sh" <<<'{"session_id": "x"}' | jq -r '.hookSpecificOutput.additionalContext')
-[[ "$ctx" == *'🅲 <your session title>: <status>'* && "$ctx" == *"child state demo-proj"* ]] && pass "child context has the relay rules" || fail "child context: $ctx"
+[[ "$ctx" == *'🅲 <your session title>'* && "$ctx" == *'👀 Review'* && "$ctx" == *"child state demo-proj"* ]] && pass "child context has the relay rules" || fail "child context: $ctx"
 
 # The lead's rules carry the filter.
 rules=$(cat "$hooks/lead-rules.md")
-[[ "$rules" == *"no reply or acknowledgement"* && "$rules" == *"🆂"* ]] && pass "lead rules filter subordinate messages" || fail "lead rules"
+[[ "$rules" == *"no reply or acknowledgement"* && "$rules" == *"🆂"* && "$rules" == *"label line"* ]] && pass "lead rules filter subordinate messages" || fail "lead rules"
 
 # Inbound: a subordinate's message reaching the lead is paired with what to post.
 inbound() { # <session> <from> <message> [extra attrs]
@@ -136,18 +141,18 @@ in_has() { # <label> <want substring> <inbound args...>
   [[ "$got" == *"$want"* ]] && pass "inbound: $label" || fail "inbound: $label: $got"
 }
 CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" child state demo-proj "local_$child" running >/dev/null
-in_has "Noted is silent" "end this turn with no text" "$lead" "local_$child" '🅲 Build the importer: Noted: gotcha empty REVALIDATE_URL'
-in_has "Reply is silent" "end this turn with no text" "$lead" "local_$child" '🅲 Build the importer: Reply: feat/a'
-in_has "PR opened is bound, silently" "set_monitor" "$lead" "local_$child" '🅲 Build the importer: PR opened: https://github.com/o/r/pull/3'
-in_has "Done posts exactly its line" 'exactly this one line and nothing else: `🅲 Build the importer: Done: https://github.com/o/r/pull/3`' "$lead" "local_$child" '🅲 Build the importer: Done: https://github.com/o/r/pull/3'
-in_has "Done with a period is still Done" 'exactly this one line' "$lead" "local_$child" '🅲 Build the importer: Done. notes/importer.md'
-in_has "Blocked posts its line" 'exactly this one line' "$lead" "local_$child" '🅲 Build the importer: Blocked: no token'
-in_has "Needs you posts the ask" "relay-template ask" "$lead" "local_$child" $'🅲 Build the importer: Needs you\nKeep the columns?'
-in_has "a child's Decided is recorded with --from" "decide --from local_$child" "$lead" "local_$child" '🅲 Build the importer: Decided: keep the columns'
-in_has "a sub-lead's Decided is only posted" "🆂 Phase two: Decided" "$lead" "local_$sub" '🆂 Phase two: Decided: D7 flag it'
-in_has "prose with no line stays silent unless the user must act" "If, and only if, the user must act" "$lead" "local_$child" 'The ingest report session is finished.'
-in_has "matched by from-session too" "end this turn with no text" "$lead" "someone" '🅲 Build the importer: Noted: x' " from-session=\"local_$child\""
-in_has "progress is dropped" "Do nothing" "$lead" "local_$child" '🅲 Build the importer: Waiting on CI'
+in_has "Noted is silent" "end this turn with no text" "$lead" "local_$child" "$H"$'\nNoted gotcha empty REVALIDATE_URL'
+in_has "Reply is silent" "end this turn with no text" "$lead" "local_$child" "$H"$'\nReply feat/a'
+in_has "PR opened is bound, silently" "set_monitor" "$lead" "local_$child" "$H"$'\nPR opened https://github.com/o/r/pull/3'
+in_has "Review posts header, summary and label" 'the line `🅲 Build the importer`, a blank line, at most three sentences of summary from the message (none if it has none), a blank line, then `👀 Review notes/importer.md`' "$lead" "local_$child" "$H"$'\n\nIngest ran 17 times.\n\n👀 Review notes/importer.md'
+in_has "Done is posted" '`✓ Done x`' "$lead" "local_$child" "$H"$'\n\n✓ Done x'
+in_has "Blocked is posted" '`⊘ Blocked no token`' "$lead" "local_$child" "$H"$'\n\n⊘ Blocked no token'
+in_has "Decide posts the options" "relay-template.md shape" "$lead" "local_$child" "$H"$'\n\n◆ Decide Keep the columns?\n1. Yes\n2. No'
+in_has "a child's Decided is recorded with --from" "decide --from local_$child" "$lead" "local_$child" "$H"$'\n\n🖈 Decided keep the columns'
+in_has "a sub-lead's Decided is only posted" '`🆂 Phase two`' "$lead" "local_$sub" $'🆂 Phase two\n\n🖈 Decided D7 flag it'
+in_has "prose with no label stays silent unless the user must act" "If, and only if, the user must act" "$lead" "local_$child" 'The ingest report session is finished.'
+in_has "matched by from-session too" "end this turn with no text" "$lead" "someone" "$H"$'\nNoted x' " from-session=\"local_$child\""
+in_has "progress is dropped" "Do nothing" "$lead" "local_$child" "$H"$'\nWaiting on CI'
 grep -q $'^local_'"$child"$'\t.*\treview\t' "$dir/children.tsv" && pass "inbound: progress sets the row" || fail "inbound: progress sets the row"
 [ -z "$(inbound "$lead" "local_stranger" 'hello')" ] && pass "inbound: a stranger's message passes untouched" || fail "inbound: stranger"
 [ -z "$(inbound "$child" "local_$lead" '🅻 Demo lead: Reply: ok')" ] && pass "inbound: a child's own prompts pass untouched" || fail "inbound: child"
@@ -158,9 +163,9 @@ CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay hook: 
 # Without CLAUDE_CODE_HOST_SESSION_ID in the hook env, a child is found by its session id.
 CLAUDE_CODE_SESSION_ID="$child" CLAUDE_CODE_HOST_SESSION_ID="local_$child" bash "$cli" child state demo-proj "local_$child" running >/dev/null 2>&1
 grep -q $'^local_'"$child"$'\t'"$child"'$' "$dir/children.sessions" && pass "a child's own update records its session id" || fail "children.sessions"
-expect deny "child without a desktop id in the hook env: Working" "$child" "" "local_$lead" '🅲 Build the importer: Working'
-expect allow "child without a desktop id in the hook env: Done" "$child" "" "local_$lead" '🅲 Build the importer: Done'
-in_has "inbound from a session id maps to the child row" "end this turn with no text" "$lead" "$child" '🅲 Build the importer: Noted: x'
+expect deny "child without a desktop id in the hook env: Working" "$child" "" "local_$lead" "$H"$'\nWorking'
+expect allow "child without a desktop id in the hook env: Done" "$child" "" "local_$lead" "$H"$'\n\n✓ Done x'
+in_has "inbound from a session id maps to the child row" "end this turn with no text" "$lead" "$child" "$H"$'\nNoted x'
 CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay guard: last subordinate send .*tool SendMessage, fields message,to" >/dev/null && pass "doctor shows the send tool and fields" || fail "doctor send line"
 send "$child" "" "local_$lead" 'x' mcp__ccd_session_mgmt__post_message >/dev/null
 grep -q "mcp__ccd_session_mgmt__post_message" "$dir/.relay-send-last" && pass "an unknown message tool is still recorded" || fail "unknown tool record"
