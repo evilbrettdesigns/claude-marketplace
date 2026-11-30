@@ -122,7 +122,7 @@ else pass "a child's own state is still checked"; fi
 
 # The child's startup context carries the relay rules.
 ctx=$(CLAUDE_CODE_HOST_SESSION_ID="local_$child" bash "$hooks/sessionstart-ledger.sh" <<<'{"session_id": "x"}' | jq -r '.hookSpecificOutput.additionalContext')
-[[ "$ctx" == *'🅲 <your session title>'* && "$ctx" == *'👀 Review'* && "$ctx" == *"child state demo-proj"* ]] && pass "child context has the relay rules" || fail "child context: $ctx"
+[[ "$ctx" == *'🅲 <your session title>'* && "$ctx" == *"end the turn with no text"* && "$ctx" == *'👀 Review'* && "$ctx" == *"child state demo-proj"* ]] && pass "child context has the relay rules" || fail "child context: $ctx"
 
 # The lead's rules carry the filter.
 rules=$(cat "$hooks/lead-rules.md")
@@ -147,10 +147,10 @@ in_has "PR opened is bound, silently" "set_monitor" "$lead" "local_$child" "$H"$
 in_has "Review posts header, summary and label" 'the line `🅲 Build the importer`, a blank line, at most three sentences of summary from the message (none if it has none), a blank line, then `👀 Review notes/importer.md`' "$lead" "local_$child" "$H"$'\n\nIngest ran 17 times.\n\n👀 Review notes/importer.md'
 in_has "Done is posted" '`✓ Done x`' "$lead" "local_$child" "$H"$'\n\n✓ Done x'
 in_has "Blocked is posted" '`⊘ Blocked no token`' "$lead" "local_$child" "$H"$'\n\n⊘ Blocked no token'
-in_has "Decide posts the options" "relay-template.md shape" "$lead" "local_$child" "$H"$'\n\n◆ Decide Keep the columns?\n1. Yes\n2. No'
+in_has "Decide posts the options as a list with buttons" "numbered list in relay-template.md shape, one per line, marking (child's pick) and (lead's pick), and put the same options on the ask buttons" "$lead" "local_$child" "$H"$'\n\n◆ Decide Keep the columns?\n1. Yes\n2. No'
 in_has "a child's Decided is recorded with --from" "decide --from local_$child" "$lead" "local_$child" "$H"$'\n\n🖈 Decided keep the columns'
 in_has "a sub-lead's Decided is only posted" '`🆂 Phase two`' "$lead" "local_$sub" $'🆂 Phase two\n\n🖈 Decided D7 flag it'
-in_has "prose with no label stays silent unless the user must act" "If, and only if, the user must act" "$lead" "local_$child" 'The ingest report session is finished.'
+in_has "prose with no label is never relayed" "Do not relay, summarize or comment on it" "$lead" "local_$child" 'The ingest report session is finished.'
 in_has "matched by from-session too" "end this turn with no text" "$lead" "someone" "$H"$'\nNoted x' " from-session=\"local_$child\""
 in_has "progress is dropped" "Do nothing" "$lead" "local_$child" "$H"$'\nWaiting on CI'
 grep -q $'^local_'"$child"$'\t.*\treview\t' "$dir/children.tsv" && pass "inbound: progress sets the row" || fail "inbound: progress sets the row"

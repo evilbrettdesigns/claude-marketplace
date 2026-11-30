@@ -56,14 +56,14 @@ case "$status" in
   noted) say="Relay: a fact from $header. Record it in the project memory and run ledger.sh memory. $silent" ;;
   reply) say="Relay: an answer from $header to your own question. Use it. $silent" ;;
   decide) set_row waiting
-    say="Relay: $header needs a decision. $(post "$label") Then list the options in relay-template.md shape." ;;
+    say="Relay: $header needs a decision. $(post "$label") Then list the options from the message as a numbered list in relay-template.md shape, one per line, marking (child's pick) and (lead's pick), and put the same options on the ask buttons." ;;
   decided)
     say="Relay: a decision from $header. $([ "$role" = child ] && echo "Record it with ledger.sh decide --from $sender, then use its D number. ")$(post "🖈 Decided D<n> <short>")" ;;
   apply | blocked | failed) set_row waiting; say="Relay: $header. $(post "$label")" ;;
   merge) set_row review; say="Relay: $header. $(post "$label")" ;;
   done | review) set_row done; say="Relay: $header. $(post "$label")" ;;
   fyi) say="Relay: $header. $(post "$label")" ;;
-  *) say="Relay: a message from $header with no label line. Record any fact or state change silently. If, and only if, the user must act or decide, $(post "◆ Decide <question>" | sed 's/^Post/post/') Otherwise: $silent" ;;
+  *) say="Relay: a message from $header with no label line (a recap, a session's closing reply, or chatter). Record any fact or state change silently. Do not relay, summarize or comment on it, and do not mention other sessions, chips or open questions. $silent" ;;
 esac
 jq -n --arg c "$say" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: $c}}'
 exit 0

@@ -22,7 +22,8 @@ Done: <the bar, e.g. tests green, review run with real findings fixed>
 - Message the lead (`<lead session id>`) only in relay-lines.md shape: a `🅲 <title>` header, at
   most three sentences, then one label line (`◆ Decide`, `👀 Review`, `⇥ Merge`, `✎ Apply`,
   `⊘ Blocked`, `‼️ Failed`, `🖈 Decided`, `ⓘ FYI`, `✓ Done`, or a bare `PR opened`, `Noted`,
-  `Reply` for the lead only). Never send progress (working, researching, waiting on CI or
+  `Reply` for the lead only). Your last reply also reaches the lead, so after a relay message end
+  the turn with no text, never a recap. Never send progress (working, researching, waiting on CI or
   review): set your row with
   `bash "<plugin root>/hooks/ledger.sh" child state <slug> "$CLAUDE_CODE_HOST_SESSION_ID" running|review|waiting|done`.
 - Arm auto-fix right after opening the PR (`mcp__ccd_pr__set_monitor`, `auto_fix: true`), then send

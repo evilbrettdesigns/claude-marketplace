@@ -21,7 +21,7 @@ refresh because CRON_SECRET was unset.
    plain text. Never invent a link.
 2. **Summary**: at most three sentences, or none. No background, history or progress.
 3. **Label line**: the label's icon, the label, and what it applies to. For `Decide`, the options
-   follow in [relay-template.md](relay-template.md) shape.
+   follow as a numbered list, one per line, in [relay-template.md](relay-template.md) shape.
 
 ## Labels the user sees
 
@@ -47,6 +47,9 @@ Written bare on the last line, with no icon:
 | `Noted <requirement\|gotcha\|reference> <fact>` | A fact the project memory needs | Records it in memory |
 | `Reply <answer>` | Answers a question the lead asked | Uses it |
 
+A session's last reply also reaches the lead (the app delivers it as a message from a nested
+session), so after sending a relay message the session ends its turn with no text, never a recap.
+
 ## Not sent
 
 Pure "I am doing things" status: working, researching, investigating, waiting on CI, waiting for
@@ -68,6 +71,8 @@ and says why.
 
 - A hook on the lead's incoming prompt names, for each subordinate message, what to post, or that
   it posts nothing. Follow it.
+- A message with no label line (a recap, a closing reply, chatter) is never relayed, summarized
+  or commented on.
 - A lead-only label or progress gets a silent ledger update: no text in the lead's channel, no
   reply to the sender. Never acknowledge a message.
 - The lead's own items use the `🅻 <lead title>` header with the same labels. Mergeable PRs share
