@@ -194,6 +194,16 @@ answers anything that is not posted with a silent ledger update, and never repli
 acknowledges a status message. A sub-lead relays its children's `Needs you`, `Blocked`, `Failed`
 and `Done` up as its own 🆂 line.
 
+Standing rules alone did not keep a lead quiet, so a `UserPromptSubmit` hook acts on each message
+as it arrives. A message from another session reaches the lead wrapped in
+`<cross-session-message from="…">`; when the sender is a child or sub-lead of the lead's ledger,
+the hook reads its relay line and tells the lead, for that message only, what to post: the exact
+line, the relay-template ask, or nothing at all. Pure progress also sets the child's row in the
+hook itself, so the lead has nothing to do. Typed prompts and messages from anyone else pass
+untouched. `ledger.sh doctor` shows when the hook last saw a subordinate message; if it says none
+after a child has messaged the lead, your app version does not run prompt hooks for messages from
+other sessions, and only the guard and the rules apply.
+
 ## Guard
 
 When a ledger has a `purity-guard` file (created when a lead joins, removed when the last lead
@@ -303,6 +313,9 @@ bash plugins/project/hooks/tests/relay.test.sh
     only for Needs you, Decided, Done, Blocked, Failed, PR opened, Noted and Reply. Progress goes
     to the child's own row in `children.tsv`, which a child may now set itself.
   - The guard denies a message to the lead that is pure progress or has no relay line.
+  - A new `UserPromptSubmit` hook pairs each subordinate message that reaches a lead with exactly
+    what to post (one line or nothing), and sets the row for pure progress. `doctor` shows when it
+    last fired.
   - The standing rules keep the lead silent on everything but Needs you, Decided, Done, Blocked
     and Failed, with no acknowledgements; the lead's own lines use 🅻. The brief and relay
     templates use the new line.

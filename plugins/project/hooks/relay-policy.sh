@@ -55,3 +55,24 @@ relay_refusal() { # <child|sublead> <slug> <message>
   fi
   printf '%s' "$how"
 }
+
+# The status a message's first line carries, ignoring the icon: needs, decided, pr, done, blocked,
+# failed, noted, reply, progress, or none when it has no relay line.
+relay_status() { # <message>
+  local line="${1%%$'\n'*}" s
+  line="${line#"${line%%[![:space:]]*}"}"
+  case "$line" in "🅲 "* | "🆂 "* | "🅻 "*) ;; *)
+    [[ "$line" =~ ^($RELAY_PROGRESS)([[:space:][:punct:]]|$) ]] && { echo progress; return; }
+    echo none; return ;;
+  esac
+  if [[ "$line" =~ :\ ($RELAY_STATUSES)([[:space:]:]|$) ]]; then
+    s="${BASH_REMATCH[1]}"
+    case "$s" in
+      "Needs you") echo needs ;; Decided:) echo decided ;; "PR opened:") echo pr ;; Done) echo done ;;
+      Blocked:) echo blocked ;; Failed:) echo failed ;; Noted:) echo noted ;; Reply:) echo reply ;;
+    esac
+    return
+  fi
+  [[ "$line" =~ :\ ($RELAY_PROGRESS)([[:space:][:punct:]]|$) ]] && { echo progress; return; }
+  echo none
+}

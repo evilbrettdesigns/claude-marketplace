@@ -561,6 +561,8 @@ ledger_doctor() {
     echo "  standing rules: missing (hooks/lead-rules.md)"
   fi
   if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows"; else echo "  children.tsv: missing"; fi
+  if [ -f "$dir/.relay-last" ]; then echo "  relay hook: last message $(cut -f1 "$dir/.relay-last"), from $(cut -f2 "$dir/.relay-last"), status $(cut -f3 "$dir/.relay-last")"
+  else echo "  relay hook: no subordinate message seen yet"; fi
 }
 
 # --- publishing ---

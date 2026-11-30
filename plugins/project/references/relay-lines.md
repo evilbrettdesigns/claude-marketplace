@@ -57,6 +57,8 @@ progress, and says why.
 
 ## The lead
 
+- A hook on the lead's incoming prompt names, for each subordinate message, what to post: the
+  exact line, the ask, or nothing. Follow it.
 - A status that is not posted gets a silent ledger update: no text in the lead's channel, no
   reply to the sender. Never acknowledge a message.
 - A status that is posted is posted as the sender's line, once. Mergeable PRs share one line.

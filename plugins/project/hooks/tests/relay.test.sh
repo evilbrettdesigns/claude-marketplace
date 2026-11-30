@@ -122,4 +122,35 @@ ctx=$(CLAUDE_CODE_HOST_SESSION_ID="local_$child" bash "$hooks/sessionstart-ledge
 rules=$(cat "$hooks/lead-rules.md")
 [[ "$rules" == *"no reply or acknowledgement"* && "$rules" == *"🆂"* ]] && pass "lead rules filter subordinate messages" || fail "lead rules"
 
+# Inbound: a subordinate's message reaching the lead is paired with what to post.
+inbound() { # <session> <from> <message> [extra attrs]
+  local p
+  p=$(printf '<cross-session-message from="%s"%s>\n%s\n</cross-session-message>' "$2" "${4:-}" "$3")
+  jq -n --arg s "$1" --arg p "$p" '{session_id: $s, prompt: $p, hook_event_name: "UserPromptSubmit"}' |
+    bash "$hooks/userpromptsubmit-relay.sh" | jq -r '.hookSpecificOutput.additionalContext // empty'
+}
+in_has() { # <label> <want substring> <inbound args...>
+  local label="$1" want="$2" got; shift 2
+  got=$(inbound "$@")
+  [[ "$got" == *"$want"* ]] && pass "inbound: $label" || fail "inbound: $label: $got"
+}
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" child state demo-proj "local_$child" running >/dev/null
+in_has "Noted is silent" "end this turn with no text" "$lead" "local_$child" '🅲 Build the importer: Noted: gotcha empty REVALIDATE_URL'
+in_has "Reply is silent" "end this turn with no text" "$lead" "local_$child" '🅲 Build the importer: Reply: feat/a'
+in_has "PR opened is bound, silently" "set_monitor" "$lead" "local_$child" '🅲 Build the importer: PR opened: https://github.com/o/r/pull/3'
+in_has "Done posts exactly its line" 'exactly this one line and nothing else: `🅲 Build the importer: Done: https://github.com/o/r/pull/3`' "$lead" "local_$child" '🅲 Build the importer: Done: https://github.com/o/r/pull/3'
+in_has "Blocked posts its line" 'exactly this one line' "$lead" "local_$child" '🅲 Build the importer: Blocked: no token'
+in_has "Needs you posts the ask" "relay-template ask" "$lead" "local_$child" $'🅲 Build the importer: Needs you\nKeep the columns?'
+in_has "a child's Decided is recorded with --from" "decide --from local_$child" "$lead" "local_$child" '🅲 Build the importer: Decided: keep the columns'
+in_has "a sub-lead's Decided is only posted" "🆂 Phase two: Decided" "$lead" "local_$sub" '🆂 Phase two: Decided: D7 flag it'
+in_has "prose with no line stays silent unless the user must act" "If, and only if, the user must act" "$lead" "local_$child" 'The ingest report session is finished.'
+in_has "matched by from-session too" "end this turn with no text" "$lead" "someone" '🅲 Build the importer: Noted: x' " from-session=\"local_$child\""
+in_has "progress is dropped" "Do nothing" "$lead" "local_$child" '🅲 Build the importer: Waiting on CI'
+grep -q $'^local_'"$child"$'\t.*\treview\t' "$dir/children.tsv" && pass "inbound: progress sets the row" || fail "inbound: progress sets the row"
+[ -z "$(inbound "$lead" "local_stranger" 'hello')" ] && pass "inbound: a stranger's message passes untouched" || fail "inbound: stranger"
+[ -z "$(inbound "$child" "local_$lead" '🅻 Demo lead: Reply: ok')" ] && pass "inbound: a child's own prompts pass untouched" || fail "inbound: child"
+got=$(jq -n --arg s "$lead" '{session_id: $s, prompt: "hello"}' | bash "$hooks/userpromptsubmit-relay.sh")
+[ -z "$got" ] && pass "inbound: a typed prompt passes untouched" || fail "inbound: typed prompt"
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep -q "relay hook: last message .*Build the importer, status progress" && pass "doctor shows the relay hook fired" || fail "doctor relay line"
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
