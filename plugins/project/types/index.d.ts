@@ -1,4 +1,4 @@
-export type LedgerDecision = { id: string; date: string; kind: string; decision: string; why: string; accountable: string }
+export type LedgerDecision = { id: string; date: string; kind: string; decision: string; why: string; accountable: string; supersedes: string }
 
 export type LedgerChild = { session: string; ticket: string; model: string; state: string; title: string }
 
@@ -11,6 +11,8 @@ export type LedgerView = {
   subLeads: { sid: string; name: string }[]
   decisions: LedgerDecision[]
   unratified: LedgerDecision[]
+  // The decision text each unratified call replaces, by ID.
+  replaced: Record<string, string>
   openQuestions: string[]
   publishedUrl: string
   guard: boolean

@@ -406,7 +406,7 @@ $decisions"
   printf '%s' "$body"
 }
 
-ledger_rules_max() { printf '%s' "${PROJECT_LEDGER_RULES_MAX:-3600}"; }
+ledger_rules_max() { printf '%s' "${PROJECT_LEDGER_RULES_MAX:-4000}"; }
 
 # The standing rules with the references path filled in; separate from ledger_context's budget.
 ledger_rules_text() {

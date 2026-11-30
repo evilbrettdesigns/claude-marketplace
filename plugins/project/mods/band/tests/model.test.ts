@@ -5,7 +5,7 @@ import { lineFor, parseChildren, parseLeads } from '../model'
 const leads = parseLeads('s-parent\tlocal_p\tlead\tparent\ns-sub\tlocal_s\tlead\tsub\ts-parent\ns-dash\tlocal_d\tlead\tdash\t-\n')
 const children = parseChildren('# session\trepo\tticket\tbranch\tpr\tmodel\tstate\nlocal_s\tr\t\tb\t\topus\trunning\nlocal_c\tr\t\tb\t\topus\tmerged\n')
 
-describe('statusline model', () => {
+describe('band model', () => {
   test('a four-column or dash-parent row is a lead; a row with a parent is a sub-lead', () => {
     expect(lineFor('demo', 's-parent', 'local_p', leads, children)).toMatchObject({ kind: 'lead', role: 'lead' })
     expect(lineFor('demo', 's-dash', 'local_d', leads, children)).toMatchObject({ kind: 'lead', role: 'lead' })

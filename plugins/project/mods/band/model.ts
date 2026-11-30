@@ -64,3 +64,6 @@ export function lineFor(
 
   return undefined
 }
+
+// The role as every surface names it: LEAD, SUB or CHILD.
+export const roleName = (l: Line) => (l.kind === 'child' ? 'CHILD' : l.role === 'sub-lead' ? 'SUB' : 'LEAD')

@@ -26,9 +26,7 @@ Report problems as issues on this repository.
 - **The Claude desktop app.** Leads delegate through its sessions; the CLI alone is not supported.
 - **`jq`.** Decisions are stored as JSON, so `decide` fails without it, and every hook silently
   does nothing (no guard, no re-injection).
-- **Optional: the plugin's mods enabled.** The `statusline` mod shows a session's role in its
-  ledger above the prompt; the `ledger-pane` mod docks the ledger beside the chat. Both need
-  Claude Code 2.1.287 or later.
+- **Optional: the plugin's mods enabled.** They were built and tested against Claude Code 2.1.332; the 2.3 surfaces (the cell beside the prompt, mode labels, right-click rows, notifications) may be missing from older builds. See [Mods](#mods).
 - **Optional: a connector for your publish target**, when `publishTarget` is not `disk` (the
   Notion connector for `notion`). Without it the publisher says so and asks you to enable it.
 
@@ -63,7 +61,7 @@ Then restart Claude Code. A running session keeps the hooks and mods it started 
 - **Sub-lead.** A lead joined with `--parent <lead session id>`, for multi-phase projects whose
   phases run in parallel. Each sub-lead manages its own phase with a context local to that
   phase, shares the ledger so it stays aware of the whole project, and reports to the primary
-  lead. Its status line shows `SUB` and links to the parent.
+  lead. The row above its prompt shows `SUB`.
 - **Child.** A session that builds one piece and reports back. Listed in `children.tsv`, never
   writes decisions.
 
@@ -113,6 +111,35 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
   session's folders and the ledger lives under `~/.claude`. PR state is not shown: the app's CI pane tracks the PRs the lead watches. Without
   the mod, it opens `MEMORY.md` in the Files pane.
 
+## Mods
+
+The plugin's hooks module draws these. Each one shows only in a session bound to a ledger.
+
+- **Band** (`band`, with the review in `ratify-row`). One row above the prompt on every surface.
+  On the left, the session's role (`LEAD`, `SUB` or `CHILD`) and the ledger's slug, which links to
+  the lead outside the desktop app. On the right, a child's state, or for a lead, only while calls
+  are unratified: how many, and two buttons. **✓ All** ratifies each by the name in `git config user.name`. **Review** asks about one call at a time in the AskUserQuestion dialog,
+  with the decision, its recorded reason, its kind, who is accountable, its date and the decision it
+  replaces. **Ratify** ratifies it; **Challenge** sends it to the lead, as the pane's ⨉ does, and
+  ends the review; an answer typed under Other goes to the lead as your note on that call. The
+  dialog's own **Skip** button (or closing it) leaves the call unratified for you to come back to
+  and moves to the next one. A skip is never consent: nothing is sent to the lead, the question
+  says so, and a standing rule tells the lead not to decide a call you skipped.
+- **Right-click to memory** (`memory-menu`). In the desktop app, right-click selected text in a
+  lead session for **Record as decision**, **Save as gotcha** or **Save as requirement**. The pick
+  hands the quote to the lead, which records it with `ledger.sh decide` or adds a bullet to
+  `memory/gotchas.md` or `memory/requirements.md`, and asks you when the why or the owner is
+  unclear.
+- **Child alerts** (`child-alerts`). When a child turns blocked (waiting on you) or done, the
+  primary lead raises a native notification through your notification settings. It comes from the
+  lead session, so clicking it opens the lead. Sub-leads raise none. The lead looks at
+  `children.tsv` after each of its own Bash calls and every 20 seconds while idle (a file stat; it
+  reads the file only when it changed). The `childAlerts` option turns them off. A surface that
+  cannot raise a notification shows a toast instead.
+- **Ledger pane** (`ledger-pane`). See the `ledger` skill above. Minimized in the desktop app, the
+  pane is a widget with a two-line glance: the slug, then children done, children waiting on you,
+  unratified calls and open questions.
+
 ## Ledger files
 
 See [ledger-files.md](references/ledger-files.md). In short: `MEMORY.md` indexes the memory;
@@ -134,7 +161,7 @@ imports a decision from an older log under its original number.
 
 For a bound lead, a SessionStart hook injects `hooks/lead-rules.md` on startup, resume and
 compaction, as its own context so it never competes with the ledger for space (cap
-`PROJECT_LEDGER_RULES_MAX`, default 3600 characters). The rules: stay pure and delegate building;
+`PROJECT_LEDGER_RULES_MAX`, default 4000 characters). The rules: stay pure and delegate building;
 send lookups to `lead-runner`; run `project-planner` for planning-heavy turns; delegates never
 record decisions; record requirements, gotchas and references in memory the turn they are learned;
 watch each child's PR with auto-fix off and leave auto-fix to the child; every question to the user follows the
@@ -215,6 +242,7 @@ Set under the `project@gtibrett` key in plugin options:
 | `publishTarget` | `disk` | `disk`, or an adapter such as `notion` |
 | `ledgerPublishParent` | empty | Page or folder the published ledger goes under (a Notion page URL for `notion`); empty publishes nowhere but disk |
 | `consultChannels` | empty | Comma-separated channels to consult people in, in order (for example `comment,#project,dm`) |
+| `childAlerts` | on | Notify the primary lead when a child turns blocked or done |
 
 A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config [key]` prints them.
 
@@ -236,6 +264,16 @@ bash plugins/project/hooks/tests/ask-mode.test.sh
 ```
 
 ## Changelog
+
+- **2.3.0** — More of the interface carries the project.
+  - The band keeps the role and slug, and while lead calls are unratified it adds their count, ✓ All
+    and a Review
+    that asks one AskUserQuestion per call. Skipping one (the dialog's Skip button) leaves it
+    unratified; a new standing rule says a skip is never consent, and the rules cap is now 4000.
+  - Right-click rows in the desktop app record selected text as a decision, gotcha or requirement.
+  - Child alerts: a native notification in the primary lead when a child turns blocked or done,
+    with a `childAlerts` option to turn them off.
+  - The minimized pane (a desktop widget) shows a glance instead of the full pane.
 
 - **2.2.0** — `/project:ask`, a read-only turn.
   - The new `ask` skill answers a question about the project from the ledger, its memory and

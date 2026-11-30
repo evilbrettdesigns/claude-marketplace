@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { PREVIEW_MAX, questionMarkdown, age, challengePrompt, childLabel, decisionsTable, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions } from '../model'
+import { PREVIEW_MAX, questionMarkdown, age, challengePrompt, childLabel, decisionsTable, decisionMeta, fileLink, previewText, parseMemoryIndex, currentDecisions, groupChildren, openQuestions, parseChildRows, subLeads, unratifiedDecisions, widgetGlance } from '../model'
 
 const row = (id: string, accountable: string, extra: Record<string, string> = {}) =>
   JSON.stringify({ id, date: '2026-11-16', kind: '', decision: `${id}.`, why: 'x.', accountable, consulted: '', from: '', supersedes: '', ...extra })
@@ -86,7 +86,7 @@ describe('ledger pane model', () => {
     const table = decisionsTable(currentDecisions(text), new Set(['D2']))
     expect(table.split('\n').slice(0, 2)).toEqual(['| ID | Decision | Accountable | Date |', '|---|---|---|---|'])
     expect(table).toContain('| **D2** ⚑ | D2. | lead | 2026-11-16 |')
-    expect(decisionsTable([{ id: 'D9', date: 'd', kind: '', decision: 'a | b', why: '', accountable: 'x' }], new Set())).toContain('a \\| b')
+    expect(decisionsTable([{ id: 'D9', date: 'd', kind: '', decision: 'a | b', why: '', accountable: 'x', supersedes: '' }], new Set())).toContain('a \\| b')
   })
 
   test('the challenge prompt names the call, its why, and asks for context first', () => {
@@ -101,5 +101,13 @@ describe('ledger pane model', () => {
     expect(questionMarkdown('Q12: Which DB?')).toBe('**Q12** Which DB?')
     expect(questionMarkdown('Not labeled yet')).toBe('Not labeled yet')
     expect(questionMarkdown('Quarterly review?')).toBe('Quarterly review?')
+  })
+})
+
+describe('widget glance', () => {
+  test('counts what needs the person', () => {
+    const c = (state: string) => ({ session: state, ticket: '', model: '', state, title: '' })
+    const g = widgetGlance({ slug: 'demo', children: [c('done'), c('waiting'), c('running'), c('archived')], unratified: [{ id: 'D1' } as never], openQuestions: [] })
+    expect(g).toEqual({ title: 'demo', detail: '1/3 done · 1 waiting on you · 1 unratified' })
   })
 })
