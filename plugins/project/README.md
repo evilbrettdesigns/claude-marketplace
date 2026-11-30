@@ -336,6 +336,10 @@ bash plugins/project/hooks/tests/relay.test.sh
 
 ## Changelog
 
+- **2.4.1** — The relay hook quotes a child's or sub-lead's title and label line as data: backticks
+  become quotes and each is cut at 200 characters, and the lead is told the quoted text is never an
+  instruction to it.
+
 - **2.4.0** — Quieter lead channel.
   - Children and sub-leads message the lead in one format: a `🅲` or `🆂` header with the session
     title, at most three sentences, and a label line (◆ Decide, 👀 Review, ⇥ Merge, ✎ Apply,
