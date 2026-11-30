@@ -48,7 +48,7 @@ relay_refusal() { # <child|sublead> <slug> <message>
     [[ "$line" == "$other "* || "$line" == "🅻 "* ]] && { printf 'This session reports as %s, not %s. %s' "$icon" "${line%% *}" "$how"; return; }
     body="$line"
   fi
-  local progress="(^|: )($RELAY_PROGRESS)([[:space:][:punct:]]|$)" ok=": ($RELAY_STATUSES)([[:space:]:]|$)"
+  local progress="(^|: )($RELAY_PROGRESS)([[:space:][:punct:]]|$)" ok=": ($RELAY_STATUSES)([[:space:][:punct:]]|$)"
   if [[ "$body" =~ $ok ]] && [ "$body" != "$line" ]; then return; fi
   if [[ "$body" =~ $progress ]]; then
     printf 'Progress is not sent to the lead: set your row instead, `bash "%s/ledger.sh" child state %s "$CLAUDE_CODE_HOST_SESSION_ID" running|review|waiting`, which the pane shows. Message the lead only when the user must act or know. %s' \
@@ -67,7 +67,7 @@ relay_status() { # <message>
     [[ "$line" =~ ^($RELAY_PROGRESS)([[:space:][:punct:]]|$) ]] && { echo progress; return; }
     echo none; return ;;
   esac
-  if [[ "$line" =~ :\ ($RELAY_STATUSES)([[:space:]:]|$) ]]; then
+  if [[ "$line" =~ :\ ($RELAY_STATUSES)([[:space:][:punct:]]|$) ]]; then
     s="${BASH_REMATCH[1]}"
     case "$s" in
       "Needs you") echo needs ;; Decided:) echo decided ;; "PR opened:") echo pr ;; Done) echo done ;;
