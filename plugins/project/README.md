@@ -291,7 +291,8 @@ program might do, so it refuses anything it does not recognize rather than tryin
 skill named `publish-ledger-to-<target>`, and `notion` is the one that ships. Adapters never change
 who can see a page.
 
-- **disk** (default). `ledger.sh publish <slug>` renders `PUBLISHED.md` next to the ledger (goal,
+- **disk** (default). Nothing is published automatically. `/project:publish-ledger-to-disk <slug>`
+  (or `ledger.sh publish <slug>`) renders `PUBLISHED.md` next to the ledger (goal,
   open questions, decisions table, children). Copy or symlink it into a repository to keep it in
   git; the plugin never commits it.
 - **notion.** With `ledgerPublishParent` set to a Notion page URL, the `publish-ledger-to-notion`

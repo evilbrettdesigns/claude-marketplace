@@ -1,8 +1,8 @@
 ---
 name: publish-ledger-to-disk
 description: Render a project ledger's goal, open questions, decisions table and status to
-  PUBLISHED.md next to the ledger, for teams that keep docs in git. Used by project when
-  publishTarget is disk; run it with the ledger slug.
+  PUBLISHED.md next to the ledger, for teams that keep docs in git. Use when the user asks to
+  publish, export or refresh a ledger on disk; nothing runs it automatically.
 argument-hint: "<slug>"
 allowed-tools: Read, Bash(bash *ledger.sh*)
 ---
