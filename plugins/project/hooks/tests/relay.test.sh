@@ -151,6 +151,16 @@ grep -q $'^local_'"$child"$'\t.*\treview\t' "$dir/children.tsv" && pass "inbound
 [ -z "$(inbound "$child" "local_$lead" '🅻 Demo lead: Reply: ok')" ] && pass "inbound: a child's own prompts pass untouched" || fail "inbound: child"
 got=$(jq -n --arg s "$lead" '{session_id: $s, prompt: "hello"}' | bash "$hooks/userpromptsubmit-relay.sh")
 [ -z "$got" ] && pass "inbound: a typed prompt passes untouched" || fail "inbound: typed prompt"
-CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep -q "relay hook: last message .*Build the importer, status progress" && pass "doctor shows the relay hook fired" || fail "doctor relay line"
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay hook: last message .*Build the importer, status progress" >/dev/null && pass "doctor shows the relay hook fired" || fail "doctor relay line"
+
+# Without CLAUDE_CODE_HOST_SESSION_ID in the hook env, a child is found by its session id.
+CLAUDE_CODE_SESSION_ID="$child" CLAUDE_CODE_HOST_SESSION_ID="local_$child" bash "$cli" child state demo-proj "local_$child" running >/dev/null 2>&1
+grep -q $'^local_'"$child"$'\t'"$child"'$' "$dir/children.sessions" && pass "a child's own update records its session id" || fail "children.sessions"
+expect deny "child without a desktop id in the hook env: Working" "$child" "" "local_$lead" '🅲 Build the importer: Working'
+expect allow "child without a desktop id in the hook env: Done" "$child" "" "local_$lead" '🅲 Build the importer: Done'
+in_has "inbound from a session id maps to the child row" "end this turn with no text" "$lead" "$child" '🅲 Build the importer: Noted: x'
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay guard: last subordinate send .*tool SendMessage, fields message,to" >/dev/null && pass "doctor shows the send tool and fields" || fail "doctor send line"
+send "$child" "" "local_$lead" 'x' mcp__ccd_session_mgmt__post_message >/dev/null
+grep -q "mcp__ccd_session_mgmt__post_message" "$dir/.relay-send-last" && pass "an unknown message tool is still recorded" || fail "unknown tool record"
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

@@ -17,10 +17,12 @@ relay_sender() { # <session_id>
       printf 'sublead %s' "$(basename "$(dirname "$f")")"; return 0
     fi
   done
-  [ -n "$host" ] || return 1
+  # By desktop id when the hook sees it, else by session id through children.sessions.
+  local row
   for f in "$(ledger_root)"/*/children.tsv; do
     [ -f "$f" ] || continue
-    if awk -F'\t' -v s="$host" '$1 == s && $7 != "archived" && $7 != "done" { f = 1 } END { exit !f }' "$f"; then
+    row="$host"; [ -n "$row" ] || row=$(ledger_child_row "$(dirname "$f")" "$sid")
+    if awk -F'\t' -v s="$row" '!/^#/ && $1 == s && $7 != "archived" && $7 != "done" { f = 1 } END { exit !f }' "$f"; then
       printf 'child %s' "$(basename "$(dirname "$f")")"; return 0
     fi
   done

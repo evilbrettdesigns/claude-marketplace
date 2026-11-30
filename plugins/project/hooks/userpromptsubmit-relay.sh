@@ -27,9 +27,10 @@ body="${body#"${body%%[![:space:]]*}"}"
 role="" sender="" title=""
 for id in "$(attr from)" "$(attr from-session)"; do
   [ -n "$id" ] || continue
-  bare="${id#local_}"
+  bare=$(ledger_child_row "$dir" "$id"); bare="${bare#local_}"
   row=$(awk -F'\t' -v t="$bare" '!/^#/ { h = $1; sub(/^local_/, "", h); if (h == t) { print; exit } }' "$dir/children.tsv" 2>/dev/null)
   if [ -n "$row" ]; then role=child; sender=$(cut -f1 <<<"$row"); title=$(cut -f8 <<<"$row"); break; fi
+  bare="${id#local_}"
   row=$(awk -F'\t' -v t="$bare" '$3 == "lead" && $5 != "" && $5 != "-" { h = $2; sub(/^local_/, "", h); if ($1 == t || h == t) { print; exit } }' "$dir/leads" 2>/dev/null)
   if [ -n "$row" ]; then role=sublead; sender=$(cut -f1 <<<"$row"); title=$(cut -f4 <<<"$row"); break; fi
 done

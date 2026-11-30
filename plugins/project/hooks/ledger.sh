@@ -440,6 +440,19 @@ ledger_rules() {
 
 # --- children ---
 
+# children.sessions maps a child's row id (its desktop id) to its CLI session id, because hooks see the
+# session id and may not see CLAUDE_CODE_HOST_SESSION_ID. Written by the child itself; never by a lead.
+ledger_child_alias() { # <dir> <row id> <session id>
+  [ -n "$2" ] && [ -n "$3" ] && [ "$2" != "$3" ] || return 0
+  grep -qs "^$2"$'\t'"$3\$" "$1/children.sessions" || printf '%s\t%s\n' "$2" "$3" >>"$1/children.sessions"
+}
+
+# The children.tsv row id for a session id, through children.sessions; the id itself when it is a row.
+ledger_child_row() { # <dir> <id>
+  local t="${2#local_}"
+  awk -F'\t' -v t="$t" '{ a = $1; b = $2; sub(/^local_/, "", a); sub(/^local_/, "", b); if (a == t || b == t) { print $1; exit } }' "$1/children.sessions" 2>/dev/null | grep . || printf '%s' "$2"
+}
+
 # Args: <slug> <session> [repo] [ticket] [branch] [pr] [model] [state] [title]; empty or "-" keeps the old value.
 ledger_child_upsert() {
   local slug="$1" sid="$2" dir tsv tmp f
@@ -563,6 +576,8 @@ ledger_doctor() {
   if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows"; else echo "  children.tsv: missing"; fi
   if [ -f "$dir/.relay-last" ]; then echo "  relay hook: last message $(cut -f1 "$dir/.relay-last"), from $(cut -f2 "$dir/.relay-last"), status $(cut -f3 "$dir/.relay-last")"
   else echo "  relay hook: no subordinate message seen yet"; fi
+  if [ -f "$dir/.relay-send-last" ]; then echo "  relay guard: last subordinate send $(cut -f1 "$dir/.relay-send-last"), tool $(cut -f2 "$dir/.relay-send-last"), fields $(cut -f3 "$dir/.relay-send-last")"
+  else echo "  relay guard: no subordinate send seen yet"; fi
 }
 
 # --- publishing ---
@@ -685,6 +700,7 @@ ledger_cli() {
         # A child is a children.tsv row keyed by its desktop id (the CLI id without one), never a leads row.
         [ -z "$(ledger_slug_for_session "$sid")" ] || { echo "this session leads a ledger; run leave first" >&2; return 1; }
         ( ledger_child_upsert "$slug" "${host:-$sid}" "" "" "" "" "" running ) || return $?
+        ledger_child_alias "$dir" "${host:-$sid}" "$sid"
         echo "joined ${host:-$sid} to $slug as child"
         return 0
       fi
@@ -729,6 +745,7 @@ ledger_cli() {
       ledger_valid_slug "$slug" && [ -n "${2:-}" ] || { echo "usage: ledger.sh delegate <slug> <child session> [repo] [ticket] [branch] [model] [title]" >&2; return 2; }
       [ -d "$root/$slug" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
       ( ledger_child_upsert "$slug" "$2" "${3:-}" "${4:-}" "${5:-}" "" "${6:-}" "" "${7:-}" ) || return $?
+      [ "$2" != "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] || ledger_child_alias "$root/$slug" "$2" "$sid"
       echo "recorded $2 in $slug/children.tsv"
       ;;
     which)
@@ -756,7 +773,8 @@ ledger_cli() {
       [ -d "$dir" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
       # A child may set the state of its own row, so pure status lands in the pane, not in a message to the lead.
       if [ "$sub" = state ] && [ -n "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] && [ "$3" = "$CLAUDE_CODE_HOST_SESSION_ID" ] \
-        && awk -F'\t' -v s="$3" '$1 == s { f = 1 } END { exit !f }' "$dir/children.tsv" 2>/dev/null; then :
+        && awk -F'\t' -v s="$3" '$1 == s { f = 1 } END { exit !f }' "$dir/children.tsv" 2>/dev/null; then
+        ledger_child_alias "$dir" "$3" "$sid"
       else ledger_require_lead "$dir" || return $?
       fi
       case "$sub" in

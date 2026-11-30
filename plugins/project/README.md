@@ -200,9 +200,10 @@ as it arrives. A message from another session reaches the lead wrapped in
 the hook reads its relay line and tells the lead, for that message only, what to post: the exact
 line, the relay-template ask, or nothing at all. Pure progress also sets the child's row in the
 hook itself, so the lead has nothing to do. Typed prompts and messages from anyone else pass
-untouched. `ledger.sh doctor` shows when the hook last saw a subordinate message; if it says none
-after a child has messaged the lead, your app version does not run prompt hooks for messages from
-other sessions, and only the guard and the rules apply.
+untouched. `ledger.sh doctor` shows when the hook last saw a subordinate message, and the tool and
+fields of the last message a subordinate sent. If the first says none after a child has messaged
+the lead, your app does not run prompt hooks for messages from other sessions; if the second
+names a tool other than `SendMessage`, the guard does not check that tool yet.
 
 ## Guard
 
@@ -221,7 +222,9 @@ rules send them to `lead-runner` (Haiku, no file-edit tools) to keep the lead's 
 (`SendMessage`, or a connector tool ending in `send_message`) to a lead of its ledger must open it
 with its relay line and a status from the table above. Pure progress, acknowledgements, a line
 with the wrong icon, or a message with no relay line is denied with the reason and the
-`child state` command to use instead. Messages to anyone else are not checked. The guard cannot
+`child state` command to use instead. Messages to anyone else are not checked. Hooks may not see a
+child's desktop id, so when a child records itself or sets its own row, `children.sessions` maps
+that row to its session id, and the guard finds the child by either. The guard cannot
 filter what arrives in the lead, so the standing rules keep the lead silent on the rest.
 
 **Ask turns.** A `/project:ask` turn is read-only in any session, bound or not, and in its
