@@ -3,7 +3,7 @@
 # Otherwise leads coordinate: a session listed in a ledger's leads (and its subagents, which share its session_id) may not
 # edit outside the ledger and its own notes, commit, push or open a PR while the ledger has a purity-guard marker.
 # Lookups are not blocked; the standing rules send them to lead-runner. A child or sub-lead messaging its lead is
-# held to relay-policy.sh: one status line, and no pure progress. This is a guard rail, not a sandbox:
+# held to relay-policy.sh: the relay format (header, summary, label line), and no pure progress. This is a guard rail, not a sandbox:
 # writes through other Bash routes (bash -c, make, scripts) are not caught.
 
 set -uo pipefail

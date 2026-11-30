@@ -884,7 +884,7 @@ ledger_cli() {
       for f in "$root"/*/leads; do [ -f "$f" ] && printf '%s\t%s lead(s)\n' "$(basename "$(dirname "$f")")" "$(grep -c . "$f")"; done
       ;;
     *)
-      echo "usage: ledger.sh init|join|leave|delegate|which|decide|ratify|decisions|child|archived|publish|status|doctor|context|memory|path|config|list" >&2
+      echo "usage: ledger.sh init|join|leave|delegate|which|decide|ratify|decisions|child|archived|publish|status|relay-report|doctor|context|memory|path|config|list" >&2
       return 2
       ;;
   esac
