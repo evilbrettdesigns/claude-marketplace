@@ -158,7 +158,11 @@ grep -q $'^local_'"$child"$'\t.*\treview\t' "$dir/children.tsv" && pass "inbound
 [ -z "$(inbound "$child" "local_$lead" '🅻 Demo lead: Reply: ok')" ] && pass "inbound: a child's own prompts pass untouched" || fail "inbound: child"
 got=$(jq -n --arg s "$lead" '{session_id: $s, prompt: "hello"}' | bash "$hooks/userpromptsubmit-relay.sh")
 [ -z "$got" ] && pass "inbound: a typed prompt passes untouched" || fail "inbound: typed prompt"
-CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay hook: last message .*Build the importer, status progress" >/dev/null && pass "doctor shows the relay hook fired" || fail "doctor relay line"
+log="$dir/relay-log.tsv"
+grep -q $'\tinbound\tchild\tBuild the importer\tprogress\tsilent$' "$log" && pass "log: inbound progress is logged as silent" || fail "log inbound progress"
+grep -q $'\tinbound\tchild\tBuild the importer\tdecide\tpost$' "$log" && pass "log: inbound decide is logged as post" || fail "log inbound decide"
+! grep -q "Keep the columns" "$log" && pass "log: never holds message text" || fail "log holds text"
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay: .* messages in" >/dev/null && pass "doctor summarizes the relay log" || fail "doctor relay summary"
 
 # Without CLAUDE_CODE_HOST_SESSION_ID in the hook env, a child is found by its session id.
 CLAUDE_CODE_SESSION_ID="$child" CLAUDE_CODE_HOST_SESSION_ID="local_$child" bash "$cli" child state demo-proj "local_$child" running >/dev/null 2>&1
@@ -166,9 +170,10 @@ grep -q $'^local_'"$child"$'\t'"$child"'$' "$dir/children.sessions" && pass "a c
 expect deny "child without a desktop id in the hook env: Working" "$child" "" "local_$lead" "$H"$'\nWorking'
 expect allow "child without a desktop id in the hook env: Done" "$child" "" "local_$lead" "$H"$'\n\n✓ Done x'
 in_has "inbound from a session id maps to the child row" "end this turn with no text" "$lead" "$child" "$H"$'\nNoted x'
-CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay guard: last subordinate send .*tool SendMessage, fields message,to" >/dev/null && pass "doctor shows the send tool and fields" || fail "doctor send line"
+grep -q $'\tsent\tchild\t-\tdone\tSendMessage$' "$log" && pass "log: an allowed send is logged" || fail "log sent"
+grep -q $'\trefused\tchild\t-\tprogress\tSendMessage$' "$log" && pass "log: a refused send is logged" || fail "log refused"
 send "$child" "" "local_$lead" 'x' mcp__ccd_session_mgmt__post_message >/dev/null
-grep -q "mcp__ccd_session_mgmt__post_message" "$dir/.relay-send-last" && pass "an unknown message tool is still recorded" || fail "unknown tool record"
+grep -q "mcp__ccd_session_mgmt__post_message" "$PROJECT_LEDGER_ROOT/.relay-probe" && pass "an unknown message tool is still probed" || fail "unknown tool probe"
 
 # The send probe records any session's send, recognized or not, without the text.
 send "$other" "" "local_$lead" 'secret words' SendMessage >/dev/null
@@ -190,5 +195,19 @@ grep -q $'^local_'"$child"$'\t.*\treview\t' "$dir/children.tsv" && pass "a child
 two=$(printf '<cross-session-message from="local_%s">\n%s\n</cross-session-message>\n<cross-session-message from="local_%s">\nThe session is finished, nothing changed.\n</cross-session-message>' "$child" "$H"$'\n\n⊘ Blocked no token' "$child")
 got=$(jq -n --arg s "$lead" --arg p "$two" '{session_id: $s, prompt: $p}' | bash "$hooks/userpromptsubmit-relay.sh" | jq -r '.hookSpecificOutput.additionalContext')
 [[ "$got" == *'`⊘ Blocked no token`'* && "$got" == *"Do not relay, summarize or comment on it"* && "$got" == *"If they post nothing, end this turn with no text"* ]] && pass "inbound: two messages, one instruction each" || fail "inbound two: $got"
+
+# Stop: after relayed messages, log whether the lead posted, against what it was told.
+tr_="$tmp/transcript.jsonl"
+inbound "$lead" "local_$child" "$H"$'\nNoted gotcha x' >/dev/null
+later=$(date -u -d '+5 seconds' '+%Y-%m-%dT%H:%M:%S' 2>/dev/null || date -u -v+5S '+%Y-%m-%dT%H:%M:%S')
+jq -nc --arg t "${later}.000Z" '{type: "assistant", timestamp: $t, message: {content: [{type: "text", text: "Noted, thanks!"}]}}' >"$tr_"
+jq -n --arg s "$lead" --arg p "$tr_" '{session_id: $s, transcript_path: $p, hook_event_name: "Stop"}' | bash "$hooks/stop-relay.sh"
+tail -1 "$log" | grep -q $'\toutcome\tlead\t-\tsilent\t14$' && pass "stop: a lead that posted when told silent is logged" || fail "stop outcome: $(tail -1 "$log")"
+[ ! -f "$dir/.relay-pending" ] && pass "stop: the pending mark is cleared" || fail "stop pending"
+jq -n --arg s "$lead" --arg p "$tr_" '{session_id: $s, transcript_path: $p}' | bash "$hooks/stop-relay.sh"
+[ "$(grep -c $'\toutcome\t' "$log")" = 1 ] && pass "stop: a turn with no relayed message logs nothing" || fail "stop extra row"
+rep=$(CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" relay-report demo-proj)
+[[ "$rep" == *"told silent / posted"* && "$rep" == *"inbound child decide"* ]] && pass "relay-report breaks the log down" || fail "relay-report: $rep"
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "1 of 1 lead turns posted when told to stay silent" >/dev/null && pass "doctor counts noisy lead turns" || fail "doctor noisy count"
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

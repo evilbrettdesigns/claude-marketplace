@@ -142,12 +142,11 @@ fi
 
 # A child or sub-lead messaging its lead sends only what the user must act on or know.
 if [[ "$tool" == *[Mm]essage* ]] && sender=$(relay_sender "$session_id"); then
-  # What a subordinate's send looked like, so ledger.sh doctor can show which tool the app uses.
   target=$(jq -r '.tool_input.to // .tool_input.session_id // .tool_input.recipient // empty' <<<"$input")
-  printf '%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$tool" "$(jq -r '.tool_input | keys | join(",")' <<<"$input" 2>/dev/null)" \
-    >"$(ledger_root)/${sender#* }/.relay-send-last" 2>/dev/null
   if [[ "$tool" == SendMessage || "$tool" == *__send_message ]] && [ -n "$target" ] && relay_to_lead "${sender#* }" "$target"; then
-    why=$(relay_refusal "${sender%% *}" "${sender#* }" "$(jq -r '.tool_input.message // .tool_input.text // .tool_input.content // empty' <<<"$input")")
+    msg=$(jq -r '.tool_input.message // .tool_input.text // .tool_input.content // empty' <<<"$input")
+    why=$(relay_refusal "${sender%% *}" "${sender#* }" "$msg")
+    relay_log "$(ledger_root)/${sender#* }" "$([ -z "$why" ] && echo sent || echo refused)" "${sender%% *}" - "$(relay_status "$msg")" "$tool"
     [ -z "$why" ] || deny "$why"
   fi
   exit 0

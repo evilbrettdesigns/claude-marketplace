@@ -20,7 +20,7 @@ ledger_is_lead "$dir" "$session_id" || exit 0
 
 # One message: prints what the lead does with it, or fails when the sender is not a subordinate.
 relay_one() { # <text after "<cross-session-message">
-  local head body role="" sender="" title="" id bare row icon header label status say
+  local head body role="" sender="" title="" id bare row icon header label status say expect
   head="${1%%>*}"
   attr() { [[ "$head" =~ (^|[[:space:]])$1=\"([^\"]*)\" ]] && printf '%s' "${BASH_REMATCH[2]}"; }
   body="${1#*>}"; body="${body%%</cross-session-message>*}"
@@ -43,8 +43,8 @@ relay_one() { # <text after "<cross-session-message">
   label=$(relay_label_line "$body" | cut -f2-)
 
   status=$(relay_status "$body")
-  # Proof the hook fires for messages from other sessions; ledger.sh doctor shows it.
-  printf '%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$title" "$status" >"$dir/.relay-last" 2>/dev/null
+  case "$status" in progress | pr | noted | reply | none) expect=silent ;; *) expect=post ;; esac
+  relay_log "$dir" inbound "$role" "$title" "$status" "$expect"
   set_row() { [ "$role" = child ] && ( ledger_child_upsert "$slug" "$sender" "" "" "" "" "" "$1" ) >/dev/null 2>&1; return 0; }
   post() { # <label line>
     printf 'Post exactly this shape: the line `%s`, a blank line, at most three sentences of summary from the message (none if it has none), a blank line, then `%s`.' "$header" "$1"
@@ -79,6 +79,9 @@ while [[ "$rest" == *"<cross-session-message"* ]]; do
 }$one"
 done
 [ "$n" -gt 0 ] || exit 0
+# What the lead was told, so the Stop hook can log whether it posted anyway.
+expect=silent; [[ "$out" == *"Post exactly this shape"* ]] && expect=post
+printf '%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%S')" "$expect" "$session_id" >"$dir/.relay-pending" 2>/dev/null
 say="$out
 Post only what the relay lines above say to post. If they post nothing, end this turn with no text at all."
 jq -n --arg c "$say" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: $c}}'

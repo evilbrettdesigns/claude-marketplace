@@ -217,10 +217,15 @@ as it arrives. A message from another session reaches the lead wrapped in
 the hook reads its label line and tells the lead, for that message only, what to post (the header,
 summary and label line) or that it posts nothing. Pure progress also sets the child's row in the
 hook itself, so the lead has nothing to do. Typed prompts and messages from anyone else pass
-untouched. `ledger.sh doctor` shows when the hook last saw a subordinate message, and the tool and
-fields of the last message a subordinate sent. If the first says none after a child has messaged
-the lead, your app does not run prompt hooks for messages from other sessions; if the second
-names a tool other than `SendMessage`, the guard does not check that tool yet.
+untouched.
+
+**Usage log.** The rules and hooks steer a model, so they will never be exact. Rather than tune
+them to single cases, the hooks log every relay event to `relay-log.tsv` in the ledger, with no
+message text: each message in (sender role, title, status, and whether the lead was told to post
+or stay silent), each send the guard allowed or refused, and, from a `Stop` hook, how many
+characters the lead posted in the turn that followed. `ledger.sh relay-report [slug]` breaks the
+log down, and `/project:doctor` shows a one-line summary, including how many lead turns posted when
+told to stay silent. Review it across many sessions before changing the rules again.
 
 ## Guard
 
@@ -336,8 +341,10 @@ bash plugins/project/hooks/tests/relay.test.sh
     itself.
   - The guard denies a message to the lead that is pure progress or not in the format.
   - A new `UserPromptSubmit` hook pairs each subordinate message that reaches a lead with exactly
-    what to post, or nothing, and sets the row for pure progress. The new `/project:doctor` shows
-    when it last fired and which tool the last send used.
+    what to post, or nothing, and sets the row for pure progress.
+  - A usage log (`relay-log.tsv`, no message text) records messages in, sends allowed or refused,
+    and whether the lead posted after each; `ledger.sh relay-report` breaks it down and the new
+    `/project:doctor` summarizes it.
   - The standing rules keep the lead silent on everything else, with no acknowledgements; the
     lead's own posts use 🅻. The brief and relay templates use the new format.
 

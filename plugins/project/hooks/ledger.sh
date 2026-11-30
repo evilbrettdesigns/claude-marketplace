@@ -533,6 +533,24 @@ ledger_status() {
 }
 
 # Dependencies, printed once by `doctor`. Read-only; a missing dependency is a line, never a failure.
+# One line from relay-log.tsv: messages in, sends refused, and lead turns that posted when told not to.
+ledger_relay_summary() { # <log>
+  awk -F'\t' '$2 == "inbound" { i++ } $2 == "refused" { r++ } $2 == "outcome" { o++; if ($5 == "silent" && $6 + 0 > 0) n++ }
+    END { printf "%d messages in, %d sends refused, %d of %d lead turns posted when told to stay silent", i, r, n, o }' "$1"
+}
+
+# Counts from relay-log.tsv for reflection over many sessions: by event and status, then lead outcomes.
+ledger_relay_report() { # <slug>
+  local log="$(ledger_root)/$1/relay-log.tsv"
+  [ -s "$log" ] || { echo "nothing logged yet in $log"; return 0; }
+  echo "relay log: $log ($(grep -c . "$log") rows since $(head -1 "$log" | cut -f1))"
+  echo "  by event and status:"
+  awk -F'\t' '$2 != "outcome" { c[$2 " " $3 " " $5]++ } END { for (k in c) printf "    %5d  %s\n", c[k], k }' "$log" | sort -k2
+  echo "  lead turns after relayed messages:"
+  awk -F'\t' '$2 == "outcome" { k = $5 " / " (($6 + 0 > 0) ? "posted" : "silent"); c[k]++; if ($6 + 0 > 0) { s[$5] += $6; m[$5]++ } }
+    END { for (k in c) printf "    %5d  told %s\n", c[k], k; for (k in m) printf "    avg chars when told %s and posted: %d\n", k, s[k] / m[k] }' "$log" | sort -k2
+}
+
 ledger_doctor_deps() {
   echo "dependencies"
   if command -v jq >/dev/null 2>&1; then
@@ -579,11 +597,13 @@ ledger_doctor() {
   else
     echo "  standing rules: missing (hooks/lead-rules.md)"
   fi
-  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows, $(grep -c . "$dir/children.sessions" 2>/dev/null || echo 0) with a recorded session id"; else echo "  children.tsv: missing"; fi
-  if [ -f "$dir/.relay-last" ]; then echo "  relay hook: last message $(cut -f1 "$dir/.relay-last"), from $(cut -f2 "$dir/.relay-last"), status $(cut -f3 "$dir/.relay-last")"
-  else echo "  relay hook: no subordinate message seen yet"; fi
-  if [ -f "$dir/.relay-send-last" ]; then echo "  relay guard: last subordinate send $(cut -f1 "$dir/.relay-send-last"), tool $(cut -f2 "$dir/.relay-send-last"), fields $(cut -f3 "$dir/.relay-send-last")"
-  else echo "  relay guard: no subordinate send seen yet"; fi
+  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows, $(grep -c . "$dir/children.sessions" 2>/dev/null || echo 0) with a recorded session id (a fallback, needed only when hooks cannot see a child's desktop id)"; else echo "  children.tsv: missing"; fi
+  local log="$dir/relay-log.tsv"
+  if [ -s "$log" ]; then
+    echo "  relay: $(ledger_relay_summary "$log") (ledger.sh relay-report $slug for the breakdown)"
+  else
+    echo "  relay: nothing logged yet"
+  fi
 }
 
 # --- publishing ---
@@ -809,6 +829,11 @@ ledger_cli() {
       [ -n "$slug" ] || { echo "no ledger given and this session is not bound" >&2; return 1; }
       ledger_valid_slug "$slug" || { ledger_slug_error "$slug"; return 2; }
       ledger_status "$slug"
+      ;;
+    relay-report)
+      slug="${1:-$(ledger_slug_for_session "$sid")}"
+      ledger_valid_slug "$slug" || { ledger_slug_error "$slug"; return 2; }
+      ledger_relay_report "$slug"
       ;;
     doctor)
       ledger_doctor_deps; echo

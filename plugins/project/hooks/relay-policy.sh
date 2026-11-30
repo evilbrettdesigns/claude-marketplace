@@ -103,3 +103,10 @@ relay_refusal() { # <child|sublead> <slug> <message>
     none) printf '%s' "$how" ;;
   esac
 }
+
+# Usage log for later reflection: one row per relay event, never message text.
+# Columns: time, event (inbound|sent|refused|outcome), role, title, status, detail.
+relay_log() { # <ledger dir> <event> <role> <title> <status> <detail>
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$2" "$3" "${4//$'\t'/ }" "$5" "$6" >>"$1/relay-log.tsv" 2>/dev/null
+  return 0
+}
