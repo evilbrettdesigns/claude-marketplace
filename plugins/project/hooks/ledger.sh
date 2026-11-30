@@ -778,9 +778,13 @@ ledger_cli() {
       dir="$root/$slug"
       [ -d "$dir" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
       # A child may set the state of its own row, so pure status lands in the pane, not in a message to the lead.
-      if [ "$sub" = state ] && [ -n "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] && [ "$3" = "$CLAUDE_CODE_HOST_SESSION_ID" ] \
-        && awk -F'\t' -v s="$3" '$1 == s { f = 1 } END { exit !f }' "$dir/children.tsv" 2>/dev/null; then
-        ledger_child_alias "$dir" "$3" "$sid"
+      local own=""
+      if [ "$sub" = state ] && [ -n "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] && [ "${3#local_}" = "${CLAUDE_CODE_HOST_SESSION_ID#local_}" ]; then
+        own=$(awk -F'\t' -v s="${3#local_}" '!/^#/ { k = $1; sub(/^local_/, "", k); if (k == s) { print $1; exit } }' "$dir/children.tsv" 2>/dev/null)
+      fi
+      if [ -n "$own" ]; then
+        set -- "$1" "$2" "$own" "${@:4}"
+        ledger_child_alias "$dir" "$own" "$sid"
       else ledger_require_lead "$dir" || return $?
       fi
       case "$sub" in

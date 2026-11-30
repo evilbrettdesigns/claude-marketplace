@@ -137,7 +137,7 @@ fi
 if [[ "$tool" == *[Mm]essage* || "$tool" == *[Ss]end* ]]; then
   who=$(relay_sender "$session_id") || who="unrecognized"
   printf '%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$tool" "$(jq -r '.tool_input | keys | join(",")' <<<"$input" 2>/dev/null)" \
-    "${who%% *}" "session ${session_id:0:8}, desktop id $([ -n "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] && echo set || echo unset)" >"$(ledger_root)/.relay-probe" 2>/dev/null
+    "${who%% *}" "session ${session_id:0:8}, desktop id ${CLAUDE_CODE_HOST_SESSION_ID:-unset}" >"$(ledger_root)/.relay-probe" 2>/dev/null
 fi
 
 # A child or sub-lead messaging its lead sends only what the user must act on or know.

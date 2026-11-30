@@ -31,7 +31,7 @@ dir="$PROJECT_LEDGER_ROOT/demo-proj"
 send() { # <session> <host> <target> <message> [tool]
   local payload out
   payload=$(jq -n --arg s "$1" --arg to "$3" --arg m "$4" --arg t "${5:-SendMessage}" \
-    '{session_id: $s, tool_name: $t, tool_input: {to: $to, message: $m}, hook_event_name: "PreToolUse"}')
+    '{session_id: $s, tool_name: $t, tool_input: (if $t == "mcp__ccd_session_mgmt__send_message" then {session_id: $to, message: $m} else {to: $to, message: $m} end), hook_event_name: "PreToolUse"}')
   out=$(CLAUDE_CODE_HOST_SESSION_ID="$2" bash "$guard" <<<"$payload")
   [ "$(jq -r '.hookSpecificOutput.permissionDecision // empty' <<<"$out" 2>/dev/null)" = deny ] && echo deny || echo allow
 }
@@ -176,8 +176,19 @@ probe="$PROJECT_LEDGER_ROOT/.relay-probe"
 grep -q $'\tSendMessage\tmessage,to\tunrecognized\tsession dddddddd, desktop id unset$' "$probe" && pass "probe records an unrecognized sender" || fail "probe: $(cat "$probe")"
 ! grep -q "secret words" "$probe" && pass "probe never records the text" || fail "probe recorded text"
 send "$child" "local_$child" "local_$lead" "$H"$'\n\n✓ Done x' >/dev/null
-grep -q $'\tchild\tsession bbbbbbbb, desktop id set$' "$probe" && pass "probe records a recognized child" || fail "probe child: $(cat "$probe")"
+grep -q $'\tchild\tsession bbbbbbbb, desktop id local_bbbbbbbb-1111-2222-3333-444444444444$' "$probe" && pass "probe records a recognized child" || fail "probe child: $(cat "$probe")"
 CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor | grep "last send by any session: .*tool SendMessage, fields message,to, sender child" >/dev/null && pass "doctor shows the probe" || fail "doctor probe"
 CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "with a recorded session id" >/dev/null && pass "doctor counts recorded session ids" || fail "doctor sessions count"
+
+# The hook env may carry the desktop id without `local_` while the roster wrote `local_<uuid>`.
+expect deny "child with a bare desktop id: progress" "$child" "$child" "local_$lead" "$H"$'\nWorking'
+expect deny "child through the app's send tool, by session_id" "$child" "$child" "local_$lead" "$H"$'\nWorking' mcp__ccd_session_mgmt__send_message
+CLAUDE_CODE_SESSION_ID="$child" CLAUDE_CODE_HOST_SESSION_ID="$child" bash "$cli" child state demo-proj "$child" review >/dev/null 2>&1
+grep -q $'^local_'"$child"$'\t.*\treview\t' "$dir/children.tsv" && pass "a child with a bare desktop id sets its own row" || fail "bare id child state"
+
+# Two messages in one prompt each get their own instruction.
+two=$(printf '<cross-session-message from="local_%s">\n%s\n</cross-session-message>\n<cross-session-message from="local_%s">\nThe session is finished, nothing changed.\n</cross-session-message>' "$child" "$H"$'\n\n⊘ Blocked no token' "$child")
+got=$(jq -n --arg s "$lead" --arg p "$two" '{session_id: $s, prompt: $p}' | bash "$hooks/userpromptsubmit-relay.sh" | jq -r '.hookSpecificOutput.additionalContext')
+[[ "$got" == *'`⊘ Blocked no token`'* && "$got" == *"Do not relay, summarize or comment on it"* && "$got" == *"If they post nothing, end this turn with no text"* ]] && pass "inbound: two messages, one instruction each" || fail "inbound two: $got"
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

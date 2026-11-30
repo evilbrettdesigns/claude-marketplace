@@ -26,12 +26,13 @@ relay_sender() { # <session_id>
       printf 'sublead %s' "$(basename "$(dirname "$f")")"; return 0
     fi
   done
-  # By desktop id when the hook sees it, else by session id through children.sessions.
-  local row
+  # By desktop id and by session id (through children.sessions), with or without `local_`: the
+  # roster hook writes `local_<uuid>`, and the hook env may carry either form.
+  local a b
   for f in "$(ledger_root)"/*/children.tsv; do
     [ -f "$f" ] || continue
-    row="$host"; [ -n "$row" ] || row=$(ledger_child_row "$(dirname "$f")" "$sid")
-    if awk -F'\t' -v s="$row" '!/^#/ && $1 == s && $7 != "archived" && $7 != "done" { f = 1 } END { exit !f }' "$f"; then
+    a="${host#local_}"; b=$(ledger_child_row "$(dirname "$f")" "$sid"); b="${b#local_}"
+    if awk -F'\t' -v a="$a" -v b="$b" '!/^#/ { k = $1; sub(/^local_/, "", k); if ((a != "" && k == a) || k == b) if ($7 != "archived" && $7 != "done") f = 1 } END { exit !f }' "$f"; then
       printf 'child %s' "$(basename "$(dirname "$f")")"; return 0
     fi
   done
