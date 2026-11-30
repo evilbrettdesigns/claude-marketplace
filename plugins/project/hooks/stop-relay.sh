@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stop in a lead: after a turn that began with subordinate messages, log whether the lead posted
-# text, against what the relay hook told it (post or silent). Only a character count is kept.
+# text, against what the relay hook told it (post or silent). What it posted is excerpted only
+# when it was told to stay silent.
 
 set -uo pipefail
 
@@ -19,11 +20,11 @@ IFS=$'\t' read -r since expect who <"$pending" || exit 0
 rm -f "$pending"
 
 transcript=$(jq -r '.transcript_path // empty' <<<"$input")
-chars=-
+chars=- text=""
 if [ -f "$transcript" ]; then
-  chars=$(tail -n 400 "$transcript" | jq -rs --arg t "$since" '
+  text=$(tail -n 400 "$transcript" | jq -rs --arg t "$since" '
     [.[] | select(.type == "assistant" and (.timestamp // "") >= $t) | .message.content[]? | select(.type == "text") | .text]
-    | join("") | length' 2>/dev/null) || chars=-
+    | join("\n")' 2>/dev/null) && chars=${#text}
 fi
-relay_log "$dir" outcome lead - "$expect" "$chars"
+relay_log "$dir" outcome lead - "$expect" "$chars" "$transcript" "$([ "$expect" = silent ] && printf '%s' "$text")"
 exit 0

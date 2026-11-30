@@ -14,6 +14,7 @@ input=$(cat)
 prompt=$(jq -r '.prompt // empty' <<<"$input" 2>/dev/null) || exit 0
 [[ "$prompt" == *"<cross-session-message"* ]] || exit 0
 session_id=$(jq -r '.session_id // empty' <<<"$input")
+transcript=$(jq -r '.transcript_path // empty' <<<"$input")
 slug=$(ledger_slug_for_session "$session_id") || exit 0
 dir="$(ledger_root)/$slug"
 ledger_is_lead "$dir" "$session_id" || exit 0
@@ -44,7 +45,7 @@ relay_one() { # <text after "<cross-session-message">
 
   status=$(relay_status "$body")
   case "$status" in progress | pr | noted | reply | none) expect=silent ;; *) expect=post ;; esac
-  relay_log "$dir" inbound "$role" "$title" "$status" "$expect"
+  relay_log "$dir" inbound "$role" "$title" "$status" "$expect" "$transcript" "$([ "$status" = none ] && printf '%s' "$body")"
   set_row() { [ "$role" = child ] && ( ledger_child_upsert "$slug" "$sender" "" "" "" "" "" "$1" ) >/dev/null 2>&1; return 0; }
   post() { # <label line>
     printf 'Post exactly this shape: the line `%s`, a blank line, at most three sentences of summary from the message (none if it has none), a blank line, then `%s`.' "$header" "$1"

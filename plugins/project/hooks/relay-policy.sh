@@ -104,9 +104,13 @@ relay_refusal() { # <child|sublead> <slug> <message>
   esac
 }
 
-# Usage log for later reflection: one row per relay event, never message text.
-# Columns: time, event (inbound|sent|refused|outcome), role, title, status, detail.
-relay_log() { # <ledger dir> <event> <role> <title> <status> <detail>
-  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$2" "$3" "${4//$'\t'/ }" "$5" "$6" >>"$1/relay-log.tsv" 2>/dev/null
+# Usage log for later reflection, local to the ledger: one row per relay event. Columns: time, event
+# (inbound|sent|refused|outcome), role, title, status, detail, transcript path, excerpt. The excerpt
+# (300 characters, one line) is kept only for cases worth tuning on: a refused send, a message with
+# no label, a lead turn that posted when told to stay silent. The transcript holds the rest.
+relay_log() { # <ledger dir> <event> <role> <title> <status> <detail> [transcript] [excerpt]
+  local ex="${8:-}"
+  ex="${ex//[$'\t\r\n']/ }"; [ "${#ex}" -le 300 ] || ex="${ex:0:299}…"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$2" "$3" "${4//$'\t'/ }" "$5" "$6" "${7:--}" "$ex" >>"$1/relay-log.tsv" 2>/dev/null
   return 0
 }

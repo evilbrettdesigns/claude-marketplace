@@ -146,7 +146,8 @@ if [[ "$tool" == *[Mm]essage* ]] && sender=$(relay_sender "$session_id"); then
   if [[ "$tool" == SendMessage || "$tool" == *__send_message ]] && [ -n "$target" ] && relay_to_lead "${sender#* }" "$target"; then
     msg=$(jq -r '.tool_input.message // .tool_input.text // .tool_input.content // empty' <<<"$input")
     why=$(relay_refusal "${sender%% *}" "${sender#* }" "$msg")
-    relay_log "$(ledger_root)/${sender#* }" "$([ -z "$why" ] && echo sent || echo refused)" "${sender%% *}" - "$(relay_status "$msg")" "$tool"
+    relay_log "$(ledger_root)/${sender#* }" "$([ -z "$why" ] && echo sent || echo refused)" "${sender%% *}" - "$(relay_status "$msg")" "$tool" \
+      "$(jq -r '.transcript_path // empty' <<<"$input")" "$([ -n "$why" ] && printf '%s' "$msg")"
     [ -z "$why" ] || deny "$why"
   fi
   exit 0

@@ -540,9 +540,14 @@ ledger_relay_summary() { # <log>
 }
 
 # Counts from relay-log.tsv for reflection over many sessions: by event and status, then lead outcomes.
-ledger_relay_report() { # <slug>
+ledger_relay_report() { # <slug> [--cases]
   local log="$(ledger_root)/$1/relay-log.tsv"
   [ -s "$log" ] || { echo "nothing logged yet in $log"; return 0; }
+  if [ "${2:-}" = --cases ]; then
+    # The cases worth tuning on, with their excerpts and the transcript that holds the full text.
+    awk -F'\t' '$8 != "" { printf "%s  %s %s %s %s\n    %s\n    transcript: %s\n", $1, $2, $3, ($4 == "-" ? "" : $4), $5, $8, $7 }' "$log"
+    return 0
+  fi
   echo "relay log: $log ($(grep -c . "$log") rows since $(head -1 "$log" | cut -f1))"
   echo "  by event and status:"
   awk -F'\t' '$2 != "outcome" { c[$2 " " $3 " " $5]++ } END { for (k in c) printf "    %5d  %s\n", c[k], k }' "$log" | sort -k2
@@ -831,9 +836,10 @@ ledger_cli() {
       ledger_status "$slug"
       ;;
     relay-report)
+      [ "${1:-}" = --cases ] && set -- "$(ledger_slug_for_session "$sid")" --cases
       slug="${1:-$(ledger_slug_for_session "$sid")}"
       ledger_valid_slug "$slug" || { ledger_slug_error "$slug"; return 2; }
-      ledger_relay_report "$slug"
+      ledger_relay_report "$slug" "${2:-}"
       ;;
     doctor)
       ledger_doctor_deps; echo

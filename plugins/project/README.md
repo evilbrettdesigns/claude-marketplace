@@ -220,12 +220,15 @@ hook itself, so the lead has nothing to do. Typed prompts and messages from anyo
 untouched.
 
 **Usage log.** The rules and hooks steer a model, so they will never be exact. Rather than tune
-them to single cases, the hooks log every relay event to `relay-log.tsv` in the ledger, with no
-message text: each message in (sender role, title, status, and whether the lead was told to post
-or stay silent), each send the guard allowed or refused, and, from a `Stop` hook, how many
-characters the lead posted in the turn that followed. `ledger.sh relay-report [slug]` breaks the
-log down, and `/project:doctor` shows a one-line summary, including how many lead turns posted when
-told to stay silent. Review it across many sessions before changing the rules again.
+them to single cases, the hooks log every relay event to `relay-log.tsv` in the ledger (local; it
+is never published): each message in (sender role, title, status, and whether the lead was told to
+post or stay silent), each send the guard allowed or refused, and, from a `Stop` hook, how many
+characters the lead posted in the turn that followed. Each row points at the session transcript
+that holds the full text, and the cases worth tuning on carry a 300-character excerpt: a refused
+send, a message with no label line, and what the lead posted when told to stay silent.
+`ledger.sh relay-report [slug]` breaks the log down, `relay-report [slug] --cases` lists those
+cases with their excerpts, and `/project:doctor` shows a one-line summary. Review it across many
+sessions before changing the rules again.
 
 ## Guard
 
@@ -342,9 +345,9 @@ bash plugins/project/hooks/tests/relay.test.sh
   - The guard denies a message to the lead that is pure progress or not in the format.
   - A new `UserPromptSubmit` hook pairs each subordinate message that reaches a lead with exactly
     what to post, or nothing, and sets the row for pure progress.
-  - A usage log (`relay-log.tsv`, no message text) records messages in, sends allowed or refused,
-    and whether the lead posted after each; `ledger.sh relay-report` breaks it down and the new
-    `/project:doctor` summarizes it.
+  - A usage log (`relay-log.tsv`) records messages in, sends allowed or refused, and whether the
+    lead posted after each, with transcript pointers and excerpts for the cases worth tuning on;
+    `ledger.sh relay-report [--cases]` reads it and the new `/project:doctor` summarizes it.
   - The standing rules keep the lead silent on everything else, with no acknowledgements; the
     lead's own posts use 🅻. The brief and relay templates use the new format.
 
