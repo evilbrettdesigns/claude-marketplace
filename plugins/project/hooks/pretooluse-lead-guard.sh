@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Two policies. In a /project:ask turn (ask-policy.sh) any session reads only, deny by default.
+# Three policies. In a /project:ask turn (ask-policy.sh) any session reads only, deny by default.
 # Otherwise leads coordinate: a session listed in a ledger's leads (and its subagents, which share its session_id) may not
 # edit outside the ledger and its own notes, commit, push or open a PR while the ledger has a purity-guard marker.
-# Lookups are not blocked; the standing rules send them to lead-runner. This is a guard rail, not a sandbox:
+# Lookups are not blocked; the standing rules send them to lead-runner. A child or sub-lead messaging its lead is
+# held to relay-policy.sh: one status line, and no pure progress. This is a guard rail, not a sandbox:
 # writes through other Bash routes (bash -c, make, scripts) are not caught.
 
 set -uo pipefail
@@ -10,6 +11,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/ledger.sh"
 . "$here/ask-policy.sh"
+. "$here/relay-policy.sh"
 ASK_HOOKS="$here"
 
 DELEGATE_MSG="This session is a project lead, and leads coordinate rather than build. Delegate this to a child session (start_session with a brief) and let the child edit, commit and open the PR. Writes stay allowed in the ledger root, .claude/plans/, the session scratchpad and the memory directory. \`ledger.sh leave\` turns this guard off."
@@ -127,6 +129,27 @@ if [ "$tool" = Skill ] && [[ "$(jq -r '.tool_input.skill // empty' <<<"$input")"
 fi
 if [ -f "$(ask_marker "$session_id")" ]; then
   ask_allowed "$input" || deny "$ASK_MSG"
+  exit 0
+fi
+
+# Any send by any session, recorded so ledger.sh doctor can show the app's send tool and whether the
+# sender was recognized as a child or sub-lead. Only the tool name, field names and ids, never the text.
+if [[ "$tool" == *[Mm]essage* || "$tool" == *[Ss]end* ]]; then
+  who=$(relay_sender "$session_id") || who="unrecognized"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$tool" "$(jq -r '.tool_input | keys | join(",")' <<<"$input" 2>/dev/null)" \
+    "${who%% *}" "session ${session_id:0:8}, desktop id ${CLAUDE_CODE_HOST_SESSION_ID:-unset}" >"$(ledger_root)/.relay-probe" 2>/dev/null
+fi
+
+# A child or sub-lead messaging its lead sends only what the user must act on or know.
+if [[ "$tool" == *[Mm]essage* ]] && sender=$(relay_sender "$session_id"); then
+  target=$(jq -r '.tool_input.to // .tool_input.session_id // .tool_input.recipient // empty' <<<"$input")
+  if [[ "$tool" == SendMessage || "$tool" == *__send_message ]] && [ -n "$target" ] && relay_to_lead "${sender#* }" "$target"; then
+    msg=$(jq -r '.tool_input.message // .tool_input.text // .tool_input.content // empty' <<<"$input")
+    why=$(relay_refusal "${sender%% *}" "${sender#* }" "$msg")
+    relay_log "$(ledger_root)/${sender#* }" "$([ -z "$why" ] && echo sent || echo refused)" "${sender%% *}" - "$(relay_status "$msg")" "$tool" \
+      "$(jq -r '.transcript_path // empty' <<<"$input")" "$([ -n "$why" ] && printf '%s' "$msg")"
+    [ -z "$why" ] || deny "$why"
+  fi
   exit 0
 fi
 

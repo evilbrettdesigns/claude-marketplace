@@ -337,13 +337,23 @@ ledger_slug_for_child() {
   return 1
 }
 
+# How a subordinate (child or sub-lead) messages its lead; the full spec is references/relay-lines.md.
+ledger_relay_rules() { # <child|sublead> <slug>
+  local icon=🅲 cli refs
+  [ "$1" = sublead ] && icon=🆂
+  cli="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ledger.sh"
+  refs="$(cd "$(dirname "${BASH_SOURCE[0]}")/../references" 2>/dev/null && pwd || echo references)"
+  printf 'Message the lead only for what the user must act on or know, in this shape: a header line `%s <your session title>` (the title as a link only when this session has an https URL), at most three sentences of summary, then one label line: `◆ Decide <question>` (options below), `👀 Review <what>`, `⇥ Merge <PR link>`, `✎ Apply <step>`, `⊘ Blocked <why>`, `‼️ Failed <why>`, `🖈 Decided <short>`, `ⓘ FYI <fact>` or `✓ Done <what>`. For the lead only, end with a bare `PR opened <link>`, `Noted <requirement|gotcha|reference> <fact>` or `Reply <answer>`. Your last reply also reaches the lead, so after sending a relay message end the turn with no text, never a recap. Never message the lead to say you are working, researching, investigating, or waiting on CI or review: set your row instead, `bash "%s" child state %s "$CLAUDE_CODE_HOST_SESSION_ID" running|review|waiting|done`. Spec: %s/relay-lines.md.' \
+    "$icon" "$cli" "$2" "$refs"
+}
+
 # What a child sees at startup: where the memory is, its index, and that facts go to the lead.
 ledger_child_context() {
   local slug="$1" dir
   dir="$(ledger_root)/$slug"
   [ -f "$dir/MEMORY.md" ] || ledger_memory_index "$dir" >/dev/null 2>&1
-  printf 'You are a child session of the project ledger `%s`. Its memory is at `%s`, shared by every session in the project; read the files below by absolute path when they bear on your work. Never write to it: send new facts (a requirement, a gotcha, a decision or question) to the lead, who records them.\n\n--- MEMORY.md ---\n%s' \
-    "$slug" "$dir" "$(cut -c1-300 "$dir/MEMORY.md" 2>/dev/null | head -40)"
+  printf 'You are a child session of the project ledger `%s`. Its memory is at `%s`, shared by every session in the project; read the files below by absolute path when they bear on your work. Never write to it: send new facts (a requirement, a gotcha, a decision or question) to the lead, who records them.\n\n%s\n\n--- MEMORY.md ---\n%s' \
+    "$slug" "$dir" "$(ledger_relay_rules child "$slug")" "$(cut -c1-300 "$dir/MEMORY.md" 2>/dev/null | head -40)"
 }
 
 ledger_inject_max() { printf '%s' "${PROJECT_LEDGER_INJECT_MAX:-12000}"; }
@@ -430,6 +440,19 @@ ledger_rules() {
 
 # --- children ---
 
+# children.sessions maps a child's row id (its desktop id) to its CLI session id, because hooks see the
+# session id and may not see CLAUDE_CODE_HOST_SESSION_ID. Written by the child itself; never by a lead.
+ledger_child_alias() { # <dir> <row id> <session id>
+  [ -n "$2" ] && [ -n "$3" ] && [ "$2" != "$3" ] || return 0
+  grep -qs "^$2"$'\t'"$3\$" "$1/children.sessions" || printf '%s\t%s\n' "$2" "$3" >>"$1/children.sessions"
+}
+
+# The children.tsv row id for a session id, through children.sessions; the id itself when it is a row.
+ledger_child_row() { # <dir> <id>
+  local t="${2#local_}"
+  awk -F'\t' -v t="$t" '{ a = $1; b = $2; sub(/^local_/, "", a); sub(/^local_/, "", b); if (a == t || b == t) { print $1; exit } }' "$1/children.sessions" 2>/dev/null | grep . || printf '%s' "$2"
+}
+
 # Args: <slug> <session> [repo] [ticket] [branch] [pr] [model] [state] [title]; empty or "-" keeps the old value.
 ledger_child_upsert() {
   local slug="$1" sid="$2" dir tsv tmp f
@@ -510,12 +533,41 @@ ledger_status() {
 }
 
 # Dependencies, printed once by `doctor`. Read-only; a missing dependency is a line, never a failure.
+# One line from relay-log.tsv: messages in, sends refused, and lead turns that posted when told not to.
+ledger_relay_summary() { # <log>
+  awk -F'\t' '$2 == "inbound" { i++ } $2 == "refused" { r++ } $2 == "outcome" { o++; if ($5 == "silent" && $6 + 0 > 0) n++ }
+    END { printf "%d messages in, %d sends refused, %d of %d lead turns posted when told to stay silent", i, r, n, o }' "$1"
+}
+
+# Counts from relay-log.tsv for reflection over many sessions: by event and status, then lead outcomes.
+ledger_relay_report() { # <slug> [--cases]
+  local log="$(ledger_root)/$1/relay-log.tsv"
+  [ -s "$log" ] || { echo "nothing logged yet in $log"; return 0; }
+  if [ "${2:-}" = --cases ]; then
+    # The cases worth tuning on, with their excerpts and the transcript that holds the full text.
+    awk -F'\t' '$8 != "" { printf "%s  %s %s %s %s\n    %s\n    transcript: %s\n", $1, $2, $3, ($4 == "-" ? "" : $4), $5, $8, $7 }' "$log"
+    return 0
+  fi
+  echo "relay log: $log ($(grep -c . "$log") rows since $(head -1 "$log" | cut -f1))"
+  echo "  by event and status:"
+  awk -F'\t' '$2 != "outcome" { c[$2 " " $3 " " $5]++ } END { for (k in c) printf "    %5d  %s\n", c[k], k }' "$log" | sort -k2
+  echo "  lead turns after relayed messages:"
+  awk -F'\t' '$2 == "outcome" { k = $5 " / " (($6 + 0 > 0) ? "posted" : "silent"); c[k]++; if ($6 + 0 > 0) { s[$5] += $6; m[$5]++ } }
+    END { for (k in c) printf "    %5d  told %s\n", c[k], k; for (k in m) printf "    avg chars when told %s and posted: %d\n", k, s[k] / m[k] }' "$log" | sort -k2
+}
+
 ledger_doctor_deps() {
   echo "dependencies"
   if command -v jq >/dev/null 2>&1; then
     echo "  jq: ok"
   else
     echo "  jq: missing. Every hook silently does nothing without it (no guard, no re-injection), and decide fails. Fix: install jq"
+  fi
+  local probe="$(ledger_root)/.relay-probe"
+  if [ -f "$probe" ]; then
+    echo "  last send by any session: $(cut -f1 "$probe"), tool $(cut -f2 "$probe"), fields $(cut -f3 "$probe"), sender $(cut -f4 "$probe") ($(cut -f5 "$probe"))"
+  else
+    echo "  last send by any session: none seen (no tool named like *message* or *send* has run since this version)"
   fi
 }
 
@@ -550,7 +602,13 @@ ledger_doctor() {
   else
     echo "  standing rules: missing (hooks/lead-rules.md)"
   fi
-  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows"; else echo "  children.tsv: missing"; fi
+  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows, $(grep -c . "$dir/children.sessions" 2>/dev/null || echo 0) with a recorded session id (a fallback, needed only when hooks cannot see a child's desktop id)"; else echo "  children.tsv: missing"; fi
+  local log="$dir/relay-log.tsv"
+  if [ -s "$log" ]; then
+    echo "  relay: $(ledger_relay_summary "$log") (ledger.sh relay-report $slug for the breakdown)"
+  else
+    echo "  relay: nothing logged yet"
+  fi
 }
 
 # --- publishing ---
@@ -673,6 +731,7 @@ ledger_cli() {
         # A child is a children.tsv row keyed by its desktop id (the CLI id without one), never a leads row.
         [ -z "$(ledger_slug_for_session "$sid")" ] || { echo "this session leads a ledger; run leave first" >&2; return 1; }
         ( ledger_child_upsert "$slug" "${host:-$sid}" "" "" "" "" "" running ) || return $?
+        ledger_child_alias "$dir" "${host:-$sid}" "$sid"
         echo "joined ${host:-$sid} to $slug as child"
         return 0
       fi
@@ -717,6 +776,7 @@ ledger_cli() {
       ledger_valid_slug "$slug" && [ -n "${2:-}" ] || { echo "usage: ledger.sh delegate <slug> <child session> [repo] [ticket] [branch] [model] [title]" >&2; return 2; }
       [ -d "$root/$slug" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
       ( ledger_child_upsert "$slug" "$2" "${3:-}" "${4:-}" "${5:-}" "" "${6:-}" "" "${7:-}" ) || return $?
+      [ "$2" != "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] || ledger_child_alias "$root/$slug" "$2" "$sid"
       echo "recorded $2 in $slug/children.tsv"
       ;;
     which)
@@ -742,7 +802,16 @@ ledger_cli() {
       ledger_valid_slug "$slug" && [ -n "${3:-}" ] || { echo "$usage" >&2; return 2; }
       dir="$root/$slug"
       [ -d "$dir" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
-      ledger_require_lead "$dir" || return $?
+      # A child may set the state of its own row, so pure status lands in the pane, not in a message to the lead.
+      local own=""
+      if [ "$sub" = state ] && [ -n "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] && [ "${3#local_}" = "${CLAUDE_CODE_HOST_SESSION_ID#local_}" ]; then
+        own=$(awk -F'\t' -v s="${3#local_}" '!/^#/ { k = $1; sub(/^local_/, "", k); if (k == s) { print $1; exit } }' "$dir/children.tsv" 2>/dev/null)
+      fi
+      if [ -n "$own" ]; then
+        set -- "$1" "$2" "$own" "${@:4}"
+        ledger_child_alias "$dir" "$own" "$sid"
+      else ledger_require_lead "$dir" || return $?
+      fi
       case "$sub" in
         add) ( ledger_child_upsert "$slug" "$3" "${4:-}" "${5:-}" "${6:-}" "${7:-}" "${8:-}" "" "${9:-}" ) ;;
         done) ( ledger_child_upsert "$slug" "$3" "" "" "" "" "" "done" ) ;;
@@ -765,6 +834,12 @@ ledger_cli() {
       [ -n "$slug" ] || { echo "no ledger given and this session is not bound" >&2; return 1; }
       ledger_valid_slug "$slug" || { ledger_slug_error "$slug"; return 2; }
       ledger_status "$slug"
+      ;;
+    relay-report)
+      [ "${1:-}" = --cases ] && set -- "$(ledger_slug_for_session "$sid")" --cases
+      slug="${1:-$(ledger_slug_for_session "$sid")}"
+      ledger_valid_slug "$slug" || { ledger_slug_error "$slug"; return 2; }
+      ledger_relay_report "$slug" "${2:-}"
       ;;
     doctor)
       ledger_doctor_deps; echo

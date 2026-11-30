@@ -1,5 +1,5 @@
 {
-  "description": "project: summary instructions before compaction; the project memory injected on startup, resume and compaction for bound leads, and its index for listed child sessions; a bound lead's standing rules injected on startup, resume and compaction; edits, commits, pushes and PR creation denied to leads whose ledger has the purity-guard marker; a /project:ask turn held to reads (no edits, writes, child sessions or state changes) from its prompt until it stops; a bound lead's started child sessions recorded in children.tsv; plugin options written to ~/.claude/ledgers/config; a ledger pane mod beside the chat; a band row above the prompt with the session's ledger and role, plus ratify buttons while lead calls are unratified; desktop right-click rows that file selected text into project memory; and native notifications in the primary lead when a child turns blocked or done",
+  "description": "project: summary instructions before compaction; the project memory injected on startup, resume and compaction for bound leads, and its index for listed child sessions; a bound lead's standing rules injected on startup, resume and compaction; edits, commits, pushes and PR creation denied to leads whose ledger has the purity-guard marker; messages from a child or sub-lead to its lead held to one relay line with no pure progress; and each such message, as it reaches the lead, paired with exactly what to post or nothing, with a usage log (no message text) of what was sent, refused, and whether the lead posted; a /project:ask turn held to reads (no edits, writes, child sessions or state changes) from its prompt until it stops; a bound lead's started child sessions recorded in children.tsv; plugin options written to ~/.claude/ledgers/config; a ledger pane mod beside the chat; a band row above the prompt with the session's ledger and role, plus ratify buttons while lead calls are unratified; desktop right-click rows that file selected text into project memory; and native notifications in the primary lead when a child turns blocked or done",
   "hooks": {
     "PreCompact": [
       {
@@ -77,6 +77,14 @@
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-mode.sh\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/userpromptsubmit-relay.sh\""
+          }
+        ]
       }
     ],
     "Stop": [
@@ -85,6 +93,14 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-mode.sh\""
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-relay.sh\""
           }
         ]
       }

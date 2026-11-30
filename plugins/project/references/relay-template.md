@@ -5,7 +5,9 @@ delegate or the lead itself. The user decides from what is on screen with one cl
 the child for the full picture.
 
 ```markdown
-**<child session title, or the lead's>** ask: <the decision to be made, one sentence>
+<icon> <child session title, or the lead's>
+
+◆ Decide <the decision to be made, one sentence>
 
 1. <option> (child's pick) (lead's pick)
 2. <option>
@@ -13,7 +15,9 @@ the child for the full picture.
 [Open <child session title>](#local_<child session id>)
 ```
 
-A question from the lead itself drops the link line; never invent a session link.
+The first line is the header from [relay-lines.md](relay-lines.md): 🅲 child, 🆂 sub-lead,
+🅻 the lead, with the title linked only when the session has an https URL. A question from the
+lead itself drops the link line; never invent a session link.
 
 Rules:
 

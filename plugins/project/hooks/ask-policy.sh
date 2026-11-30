@@ -76,7 +76,7 @@ ask_segment_read() {
     bash | sh)
       # Only the plugin's own CLI, and only its commands that write nothing.
       [[ "${1:-}" == '${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh' || "${1:-}" == "$ASK_HOOKS/ledger.sh" ]] &&
-        [[ "${2:-}" =~ ^(which|decisions|path|config|list|doctor)$ ]]
+        [[ "${2:-}" =~ ^(which|decisions|path|config|list|doctor|relay-report)$ ]]
       ;;
     *) return 1 ;;
   esac
