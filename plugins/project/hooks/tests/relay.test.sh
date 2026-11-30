@@ -170,4 +170,14 @@ CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "relay guard:
 send "$child" "" "local_$lead" 'x' mcp__ccd_session_mgmt__post_message >/dev/null
 grep -q "mcp__ccd_session_mgmt__post_message" "$dir/.relay-send-last" && pass "an unknown message tool is still recorded" || fail "unknown tool record"
 
+# The send probe records any session's send, recognized or not, without the text.
+send "$other" "" "local_$lead" 'secret words' SendMessage >/dev/null
+probe="$PROJECT_LEDGER_ROOT/.relay-probe"
+grep -q $'\tSendMessage\tmessage,to\tunrecognized\tsession dddddddd, desktop id unset$' "$probe" && pass "probe records an unrecognized sender" || fail "probe: $(cat "$probe")"
+! grep -q "secret words" "$probe" && pass "probe never records the text" || fail "probe recorded text"
+send "$child" "local_$child" "local_$lead" "$H"$'\n\n✓ Done x' >/dev/null
+grep -q $'\tchild\tsession bbbbbbbb, desktop id set$' "$probe" && pass "probe records a recognized child" || fail "probe child: $(cat "$probe")"
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor | grep "last send by any session: .*tool SendMessage, fields message,to, sender child" >/dev/null && pass "doctor shows the probe" || fail "doctor probe"
+CLAUDE_CODE_SESSION_ID="$lead" bash "$cli" doctor demo-proj | grep "with a recorded session id" >/dev/null && pass "doctor counts recorded session ids" || fail "doctor sessions count"
+
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

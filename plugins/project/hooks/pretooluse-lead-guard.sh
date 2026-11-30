@@ -132,6 +132,14 @@ if [ -f "$(ask_marker "$session_id")" ]; then
   exit 0
 fi
 
+# Any send by any session, recorded so ledger.sh doctor can show the app's send tool and whether the
+# sender was recognized as a child or sub-lead. Only the tool name, field names and ids, never the text.
+if [[ "$tool" == *[Mm]essage* || "$tool" == *[Ss]end* ]]; then
+  who=$(relay_sender "$session_id") || who="unrecognized"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$tool" "$(jq -r '.tool_input | keys | join(",")' <<<"$input" 2>/dev/null)" \
+    "${who%% *}" "session ${session_id:0:8}, desktop id $([ -n "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] && echo set || echo unset)" >"$(ledger_root)/.relay-probe" 2>/dev/null
+fi
+
 # A child or sub-lead messaging its lead sends only what the user must act on or know.
 if [[ "$tool" == *[Mm]essage* ]] && sender=$(relay_sender "$session_id"); then
   # What a subordinate's send looked like, so ledger.sh doctor can show which tool the app uses.

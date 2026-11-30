@@ -30,7 +30,8 @@ Report problems as issues on this repository.
 - **Optional: a connector for your publish target**, when `publishTarget` is not `disk` (the
   Notion connector for `notion`). Without it the publisher says so and asks you to enable it.
 
-`ledger.sh doctor [slug]` checks `jq`, then per ledger: guard on or off, `LEDGER.md`
+`/project:doctor [slug]` (or `ledger.sh doctor [slug]`) checks `jq` and the last message any session
+sent (its tool, field names and whether the sender was recognized as a child), then per ledger: guard on or off, `LEDGER.md`
 size against its injection share, the decision count, standing rules size and `children.tsv`.
 It is read-only and never fails on a missing dependency.
 
@@ -92,6 +93,8 @@ session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's own Bash tool.
 - **archive** (lead only). `/project:archive [--dry-run]` archives children whose PRs are all
   merged or closed, skipping running children, children waiting on the user, and children with a
   stacked PR based on their branch.
+- **doctor**. `/project:doctor [slug]` runs `ledger.sh doctor` and names what needs fixing. See
+  [Requirements](#requirements) for what it checks.
 - **ask** (typed by the user). `/project:ask <question>` answers a question about the project
   from the ledger, its memory and reads, in a turn that changes nothing: no edits or writes (the
   ledger and memory included), no child sessions, no messages to other sessions, no state
@@ -333,8 +336,8 @@ bash plugins/project/hooks/tests/relay.test.sh
     itself.
   - The guard denies a message to the lead that is pure progress or not in the format.
   - A new `UserPromptSubmit` hook pairs each subordinate message that reaches a lead with exactly
-    what to post, or nothing, and sets the row for pure progress. `doctor` shows when it last
-    fired and which tool the last subordinate send used.
+    what to post, or nothing, and sets the row for pure progress. The new `/project:doctor` shows
+    when it last fired and which tool the last send used.
   - The standing rules keep the lead silent on everything else, with no acknowledgements; the
     lead's own posts use 🅻. The brief and relay templates use the new format.
 

@@ -540,6 +540,12 @@ ledger_doctor_deps() {
   else
     echo "  jq: missing. Every hook silently does nothing without it (no guard, no re-injection), and decide fails. Fix: install jq"
   fi
+  local probe="$(ledger_root)/.relay-probe"
+  if [ -f "$probe" ]; then
+    echo "  last send by any session: $(cut -f1 "$probe"), tool $(cut -f2 "$probe"), fields $(cut -f3 "$probe"), sender $(cut -f4 "$probe") ($(cut -f5 "$probe"))"
+  else
+    echo "  last send by any session: none seen (no tool named like *message* or *send* has run since this version)"
+  fi
 }
 
 # Read-only health check for one ledger.
@@ -573,7 +579,7 @@ ledger_doctor() {
   else
     echo "  standing rules: missing (hooks/lead-rules.md)"
   fi
-  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows"; else echo "  children.tsv: missing"; fi
+  if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: $(grep -vc '^#' "$dir/children.tsv") rows, $(grep -c . "$dir/children.sessions" 2>/dev/null || echo 0) with a recorded session id"; else echo "  children.tsv: missing"; fi
   if [ -f "$dir/.relay-last" ]; then echo "  relay hook: last message $(cut -f1 "$dir/.relay-last"), from $(cut -f2 "$dir/.relay-last"), status $(cut -f3 "$dir/.relay-last")"
   else echo "  relay hook: no subordinate message seen yet"; fi
   if [ -f "$dir/.relay-send-last" ]; then echo "  relay guard: last subordinate send $(cut -f1 "$dir/.relay-send-last"), tool $(cut -f2 "$dir/.relay-send-last"), fields $(cut -f3 "$dir/.relay-send-last")"
