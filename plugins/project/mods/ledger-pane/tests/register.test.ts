@@ -70,7 +70,7 @@ describe('ledger pane drawing', () => {
     await ui.press({ key: 'tab:context' })
     expect(await ui.find({ type: 'Button', text: /Unratified lead calls/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '**Q1** Ship Friday?' })).toBeTruthy()
-    expect(await ui.find({ type: 'Text', text: /guard on/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /Guard\s*ON/ })).toBeTruthy()
     expect(await ui.find({ type: 'Button', text: /Memory · 3/ })).toBeTruthy()
     expect(await ui.find({ type: 'Markdown', text: '[gotchas.md](file:///ledgers/demo/memory/gotchas.md)' })).toBeTruthy()
     await ui.unmount()
