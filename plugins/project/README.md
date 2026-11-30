@@ -167,7 +167,32 @@ record decisions; record requirements, gotchas and references in memory the turn
 watch each child's PR with auto-fix off and leave auto-fix to the child; every question to the user follows the
 [relay template](references/relay-template.md); record settled decisions the same turn; never
 suggest `/clear`; answer automated events with a silent ledger update, and post one line only when
-the user must act.
+the user must act or know (see [Relay lines](#relay-lines)).
+
+## Relay lines
+
+Children and sub-leads message their lead only for what you must act on or know, as one line:
+`<icon> <session title>: <status>`, with 🅲 for a child, 🆂 for a sub-lead and 🅻 for the lead.
+The title links to the session only when it has an https URL (the desktop app opens no other
+links); otherwise it is plain text. The full spec is
+[references/relay-lines.md](references/relay-lines.md).
+
+| Status | Reaches you | What the lead does |
+|---|---|---|
+| `Needs you` | yes, as a relay-template ask | relays the question |
+| `Decided: D<n> <short>` | yes | records a child's call with `decide --from` |
+| `Done: <PR link>` | yes | sets the row to done |
+| `Blocked: <why>`, `Failed: <why>` | yes | sets the row to waiting |
+| `PR opened: <link>` | no | watches the PR with auto-fix off, so the CI pane tracks it |
+| `Noted: <fact>` | no | records the requirement, gotcha or reference in memory |
+| `Reply: <answer>` | no | uses the answer to its own question |
+
+Progress (working, researching, investigating, waiting on CI or review) is never sent. The child
+sets its own row with `ledger.sh child state <slug> <its desktop id> running|review|waiting|done`
+(a child may set only its own row), and the pane, the band and child alerts show it. The lead
+answers anything that is not posted with a silent ledger update, and never replies to or
+acknowledges a status message. A sub-lead relays its children's `Needs you`, `Blocked`, `Failed`
+and `Done` up as its own 🆂 line.
 
 ## Guard
 
@@ -181,6 +206,13 @@ It is a guard rail, not a sandbox: writes through other Bash routes (`bash -c`, 
 are not caught, and without `jq` it allows everything. Lookups are not blocked; the standing
 rules send them to `lead-runner` (Haiku, no file-edit tools) to keep the lead's context small.
 `ledger.sh leave`, or deleting `purity-guard`, turns the guard off.
+
+**Relay.** A child (listed in `children.tsv` and not done) or a sub-lead that sends a message
+(`SendMessage`, or a connector tool ending in `send_message`) to a lead of its ledger must open it
+with its relay line and a status from the table above. Pure progress, acknowledgements, a line
+with the wrong icon, or a message with no relay line is denied with the reason and the
+`child state` command to use instead. Messages to anyone else are not checked. The guard cannot
+filter what arrives in the lead, so the standing rules keep the lead silent on the rest.
 
 **Ask turns.** A `/project:ask` turn is read-only in any session, bound or not, and in its
 subagents. A `UserPromptSubmit` hook marks the turn when the prompt starts with `/project:ask` or
@@ -261,9 +293,19 @@ claude plugin test plugins/project
 bash plugins/project/hooks/tests/ledger.test.sh
 bash plugins/project/hooks/tests/lead-guard.test.sh
 bash plugins/project/hooks/tests/ask-mode.test.sh
+bash plugins/project/hooks/tests/relay.test.sh
 ```
 
 ## Changelog
+
+- **2.4.0** — Quieter lead channel.
+  - Children and sub-leads message the lead with one relay line, `🅲|🆂 <title>: <status>`, and
+    only for Needs you, Decided, Done, Blocked, Failed, PR opened, Noted and Reply. Progress goes
+    to the child's own row in `children.tsv`, which a child may now set itself.
+  - The guard denies a message to the lead that is pure progress or has no relay line.
+  - The standing rules keep the lead silent on everything but Needs you, Decided, Done, Blocked
+    and Failed, with no acknowledgements; the lead's own lines use 🅻. The brief and relay
+    templates use the new line.
 
 - **2.3.0** — More of the interface carries the project.
   - The band keeps the role and slug, and while lead calls are unratified it adds their count, ✓ All

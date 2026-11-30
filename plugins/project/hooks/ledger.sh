@@ -337,13 +337,23 @@ ledger_slug_for_child() {
   return 1
 }
 
+# How a subordinate (child or sub-lead) messages its lead; the full spec is references/relay-lines.md.
+ledger_relay_rules() { # <child|sublead> <slug>
+  local icon=🅲 cli refs
+  [ "$1" = sublead ] && icon=🆂
+  cli="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ledger.sh"
+  refs="$(cd "$(dirname "${BASH_SOURCE[0]}")/../references" 2>/dev/null && pwd || echo references)"
+  printf 'Messages to the lead are one line, `%s <your session title>: <status>` (title as a link only when this session has an https URL), and only for what the user must act on or know: `Needs you` (question below, in relay-template.md shape), `Decided: <D#> <short>`, `PR opened: <link>`, `Done: <PR link>`, `Blocked: <why>`, `Failed: <why>`, plus `Noted: <requirement|gotcha|reference> <fact>` and `Reply: <answer>` to a question the lead asked. Never message the lead to say you are working, researching, investigating, or waiting on CI or review: set your row instead, `bash "%s" child state %s "$CLAUDE_CODE_HOST_SESSION_ID" running|review|waiting|done`. Spec: %s/relay-lines.md.' \
+    "$icon" "$cli" "$2" "$refs"
+}
+
 # What a child sees at startup: where the memory is, its index, and that facts go to the lead.
 ledger_child_context() {
   local slug="$1" dir
   dir="$(ledger_root)/$slug"
   [ -f "$dir/MEMORY.md" ] || ledger_memory_index "$dir" >/dev/null 2>&1
-  printf 'You are a child session of the project ledger `%s`. Its memory is at `%s`, shared by every session in the project; read the files below by absolute path when they bear on your work. Never write to it: send new facts (a requirement, a gotcha, a decision or question) to the lead, who records them.\n\n--- MEMORY.md ---\n%s' \
-    "$slug" "$dir" "$(cut -c1-300 "$dir/MEMORY.md" 2>/dev/null | head -40)"
+  printf 'You are a child session of the project ledger `%s`. Its memory is at `%s`, shared by every session in the project; read the files below by absolute path when they bear on your work. Never write to it: send new facts (a requirement, a gotcha, a decision or question) to the lead, who records them.\n\n%s\n\n--- MEMORY.md ---\n%s' \
+    "$slug" "$dir" "$(ledger_relay_rules child "$slug")" "$(cut -c1-300 "$dir/MEMORY.md" 2>/dev/null | head -40)"
 }
 
 ledger_inject_max() { printf '%s' "${PROJECT_LEDGER_INJECT_MAX:-12000}"; }
@@ -742,7 +752,11 @@ ledger_cli() {
       ledger_valid_slug "$slug" && [ -n "${3:-}" ] || { echo "$usage" >&2; return 2; }
       dir="$root/$slug"
       [ -d "$dir" ] || { echo "no ledger named $slug under $root" >&2; return 1; }
-      ledger_require_lead "$dir" || return $?
+      # A child may set the state of its own row, so pure status lands in the pane, not in a message to the lead.
+      if [ "$sub" = state ] && [ -n "${CLAUDE_CODE_HOST_SESSION_ID:-}" ] && [ "$3" = "$CLAUDE_CODE_HOST_SESSION_ID" ] \
+        && awk -F'\t' -v s="$3" '$1 == s { f = 1 } END { exit !f }' "$dir/children.tsv" 2>/dev/null; then :
+      else ledger_require_lead "$dir" || return $?
+      fi
       case "$sub" in
         add) ( ledger_child_upsert "$slug" "$3" "${4:-}" "${5:-}" "${6:-}" "${7:-}" "${8:-}" "" "${9:-}" ) ;;
         done) ( ledger_child_upsert "$slug" "$3" "" "" "" "" "" "done" ) ;;
