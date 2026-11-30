@@ -14,7 +14,7 @@ relay_label_icon() {
     Blocked) printf '⊘' ;; Failed) printf '‼️' ;; Decided) printf '🖈' ;; FYI) printf 'ⓘ' ;; Done) printf '✓' ;;
   esac
 }
-RELAY_PROGRESS='Idle|Working|Researching|Investigating|Waiting|In progress|Started|Starting|Still|Progress|Running|Looking|Checking|Ack|Acknowledged|Got it|Thanks|OK'
+RELAY_PROGRESS='Working|Researching|Investigating|Waiting|In progress|Started|Starting|Still|Progress|Running|Looking|Checking|Ack|Acknowledged|Got it|Thanks|OK'
 
 # Prints "<role> <slug>" for the sender: `child` when its desktop id is in a children.tsv, `sublead`
 # when it is a lead with a parent. Fails for anyone else, whose messages this policy ignores.
@@ -75,12 +75,6 @@ relay_status() { # <message>
     echo none; return ;;
   esac
   if found=$(relay_label_line "$1"); then
-    # Progress dressed as FYI ("ⓘ FYI Idle", "FYI still working") is still progress.
-    if [ "${found%%$'\t'*}" = FYI ]; then
-      l="${found#*$'\t'}"; l="${l#*FYI}"; l="${l#"${l%%[![:alnum:]]*}"}"; l="${l#"${l%%[[:alnum:]]*}"}"
-      l=$(tr 'a-z' 'A-Z' <<<"${l:0:1}")"${l:1}"
-      if [[ "$l" =~ ^($RELAY_PROGRESS)([[:space:][:punct:]]|$) || "$1" =~ (^|[^[:alpha:]])[Pp]rogress\ only ]]; then echo progress; return; fi
-    fi
     case "${found%%$'\t'*}" in "PR opened") echo pr ;; *) tr 'A-Z' 'a-z' <<<"${found%%$'\t'*}" ;; esac
     return
   fi
