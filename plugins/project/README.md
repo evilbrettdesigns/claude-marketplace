@@ -154,7 +154,7 @@ ledger root.
 
 `ledger.sh` commands: `init`, `join`, `leave`, `delegate`, `which`, `decide`, `ratify`,
 `decisions [--current|--unratified|--all]`, `child add|done|state`, `archived`, `publish`,
-`status`, `doctor`, `context`, `memory`, `path`, `config`, `list`. `memory` regenerates
+`status`, `relay-report [--cases]`, `doctor`, `context`, `memory`, `path`, `config`, `list`. `memory` regenerates
 `MEMORY.md` and `DECISIONS.md`, re-seeds a missing typed file, and gives each open question in
 `LEDGER.md` without an ID the next `Q<n>` (IDs are never reused; `questions-seq` keeps the last). `decide` and `ratify` refuse sessions not listed as leads;
 `ratify` appends a line and never edits the original decision. `decide --id D<n> --date <date>`
@@ -256,7 +256,9 @@ filter what arrives in the lead, so the standing rules keep the lead silent on t
 subagents. A `UserPromptSubmit` hook marks the turn when the prompt starts with `/project:ask` or
 `/ask` (the guard also marks it if the skill runs through the Skill tool), and the mark is cleared
 on `Stop`, on the next prompt and on a new session start. The marker is
-`~/.claude/ledgers/.ask/<session id>`. While it is set the guard denies by default and allows only:
+`~/.claude/ledgers/.ask/<session id>`. The prompt check matches the text, not the skill that
+runs, so a bare `/ask` from another plugin also gets a read-only turn; type `/other-plugin:ask` for
+that one. While it is set the guard denies by default and allows only:
 
 - `Read`, `Grep`, `Glob`, `LS`, `NotebookRead`, `WebFetch`, `WebSearch`, `ToolSearch`, `Skill`,
   and `Agent` without a worktree (its subagents meet the same policy);
@@ -289,7 +291,8 @@ program might do, so it refuses anything it does not recognize rather than tryin
 skill named `publish-ledger-to-<target>`, and `notion` is the one that ships. Adapters never change
 who can see a page.
 
-- **disk** (default). `ledger.sh publish <slug>` renders `PUBLISHED.md` next to the ledger (goal,
+- **disk** (default). Nothing is published automatically. `/project:publish-ledger-to-disk <slug>`
+  (or `ledger.sh publish <slug>`) renders `PUBLISHED.md` next to the ledger (goal,
   open questions, decisions table, children). Copy or symlink it into a repository to keep it in
   git; the plugin never commits it.
 - **notion.** With `ledgerPublishParent` set to a Notion page URL, the `publish-ledger-to-notion`
@@ -314,7 +317,20 @@ Set under the `project@gtibrett` key in plugin options:
 | `consultChannels` | empty | Comma-separated channels to consult people in, in order (for example `comment,#project,dm`) |
 | `childAlerts` | on | Notify the primary lead when a child turns blocked or done |
 
-A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config [key]` prints them.
+A SessionStart hook writes `publishTarget`, `ledgerPublishParent` and `consultChannels` to
+`~/.claude/ledgers/config`, since skills cannot read plugin options; `ledger.sh config [key]` prints
+them. The config is shared by every ledger and rewritten at each session start. `childAlerts` is
+read by the mod directly and is not written there.
+
+These environment variables tune the hooks; none is required:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PROJECT_LEDGER_ROOT` | `~/.claude/ledgers` | Where ledgers live |
+| `PROJECT_LEDGER_INJECT_MAX` | `12000` | Characters of memory injected into a lead |
+| `PROJECT_LEDGER_SHARE_PCT` | `40` | Share of that cap for `LEDGER.md` |
+| `PROJECT_LEDGER_MEMORY_PCT` | `25` | Share for `MEMORY.md`, requirements and gotchas |
+| `PROJECT_LEDGER_RULES_MAX` | `4000` | Characters of standing rules injected into a lead |
 
 ## Agents
 
@@ -335,6 +351,12 @@ bash plugins/project/hooks/tests/relay.test.sh
 ```
 
 ## Changelog
+
+- **2.4.2** — Documentation matches the code: the hooks' description of the usage log (it keeps
+  excerpts for the cases worth tuning on), which options reach `config` (not `childAlerts`), the
+  tuning environment variables, `relay-report` in the command list, every marker file in
+  `ledger-files.md`, the band (not a status line) in `join`, and that a bare `/ask` from another
+  plugin also gets a read-only turn.
 
 - **2.4.1** — The relay hook quotes a child's or sub-lead's title and label line as data: backticks
   become quotes and each is cut at 200 characters, and the lead is told the quoted text is never an

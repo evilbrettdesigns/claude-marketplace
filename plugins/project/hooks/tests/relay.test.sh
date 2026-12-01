@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Relay policy: a child or sub-lead messages its lead with one status line, never with pure progress.
+# Relay policy: a child or sub-lead messages its lead in the relay format, never with pure progress.
 # Run: bash plugins/project/hooks/tests/relay.test.sh
 
 set -uo pipefail
