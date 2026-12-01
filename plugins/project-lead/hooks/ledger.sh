@@ -69,19 +69,27 @@ ledger_decisions_grant() { # <slug> <session id>
 
 # Moves a 2.x ledger's decisions into the decision log of the same slug, once, and grants its leads.
 # A log that already holds decisions is never merged into; the old files stay for the user to reconcile.
+# The copy runs under the log's own .lock, the one the decisions CLI records under, so a record that
+# lands between the check and the copy is never overwritten.
 ledger_migrate_decisions() { # <dir>
   local dir="$1" slug ddir f sid
-  [ -s "$dir/decisions.jsonl" ] || return 0
+  [ -f "$dir/decisions.jsonl" ] || return 0
   slug=$(basename "$dir"); ddir="$(ledger_decisions_root)/$slug"
-  if [ -s "$ddir/decisions.jsonl" ]; then
-    echo "$dir/decisions.jsonl was not moved: the decision log $ddir already has decisions" >&2; return 1
-  fi
   ledger_decisions init "$slug" "$(ledger_title "$dir")" >/dev/null || return 1
-  for f in decisions.jsonl published publish; do [ -f "$dir/$f" ] && cp "$dir/$f" "$ddir/$f"; done
-  ledger_decisions render "$slug" >/dev/null || return 1
+  ledger_lock "$ddir/.lock" || return 1
+  if [ ! -f "$dir/decisions.jsonl" ]; then ledger_unlock "$ddir/.lock"; return 0; fi
+  if [ -s "$dir/decisions.jsonl" ] && [ -s "$ddir/decisions.jsonl" ]; then
+    ledger_unlock "$ddir/.lock"
+    echo "the ledger's 2.x decisions in $dir/decisions.jsonl were not moved: the decision log $ddir already has decisions" >&2; return 1
+  fi
+  if [ -s "$dir/decisions.jsonl" ]; then
+    for f in decisions.jsonl published publish; do [ -f "$dir/$f" ] && cp "$dir/$f" "$ddir/$f"; done
+  fi
   for f in decisions.jsonl published publish DECISIONS.md STATUS.md PUBLISHED.md; do
     [ -f "$dir/$f" ] && mv "$dir/$f" "$dir/.pre-split.$f"
   done
+  ledger_unlock "$ddir/.lock"
+  ledger_decisions render "$slug" >/dev/null
   awk -F'\t' '$3 == "lead" { print $1 }' "$dir/leads" 2>/dev/null | while read -r sid; do ledger_decisions_grant "$slug" "$sid"; done
 }
 
@@ -235,7 +243,8 @@ ledger_context() {
   dir="$(ledger_root)/$slug"
   max=$(ledger_inject_max); share=$(ledger_share); mshare=$(ledger_memory_share)
   # A 2.x ledger's decisions move to the decision log on the first lead start after the split.
-  ledger_migrate_decisions "$dir" 2>/dev/null
+  local migrate
+  migrate=$(ledger_migrate_decisions "$dir" 2>&1 >/dev/null) || true
   ledger_label_questions "$dir" 2>/dev/null
   ledger=$(cat "$dir/LEDGER.md" 2>/dev/null)
   memory=$(ledger_memory_index "$dir" 2>/dev/null)
@@ -250,6 +259,10 @@ $(ledger_memory_body "$dir/memory/$f.md")"
 [… memory is over its $mshare-character share; Read $dir/MEMORY.md and the files it lists.]"
   fi
   head="You are a lead session for the project ledger \`$slug\` at \`$dir\`. It is the project's memory and the source of truth for requirements, gotchas and state; trust it over your own summary. Its settled decisions are the decision log \`$slug\` (the decisions plugin injects the newest at every start): record a new one the turn it is settled with /decisions:record, and check \`decisions.sh list $slug\` before answering about one."
+  # A failed move leaves the 2.x decisions where they were: the log is not the whole record until the user reconciles.
+  [ -z "$migrate" ] || head="$head
+
+Warning: $migrate. Until they are reconciled, the decision log \`$slug\` is not the complete record: read $dir/decisions.jsonl too, tell the user at your first reply, and ask how to reconcile the two."
   if [ "${#ledger}" -gt "$share" ]; then
     ledger="${ledger:0:share}
 [… LEDGER.md is over its $share-character share; Read $dir/LEDGER.md for the rest.]"
@@ -454,6 +467,7 @@ ledger_cli() {
       fi
       awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$root/$slug/leads.tmp" && mv "$root/$slug/leads.tmp" "$root/$slug/leads"
       ledger_decisions writer remove "$slug" "$sid" >/dev/null 2>&1
+      ledger_decisions unbind "$slug" "$sid" >/dev/null 2>&1
       if ! awk -F'\t' '$3 == "lead" { f = 1 } END { exit !f }' "$root/$slug/leads"; then
         rm -f "$root/$slug/purity-guard"
         # With no lead left, the decision log takes records from any session again.
