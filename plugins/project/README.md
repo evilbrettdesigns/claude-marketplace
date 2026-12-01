@@ -13,6 +13,23 @@ GitHub, GitLab and so on). The few built-in integrations are optional and named 
 The plugin is self-contained: it needs no other plugin, and its hooks and CLI use only `bash`,
 standard Unix tools and `jq`.
 
+## Quick start
+
+In a new session in the Claude desktop app, after [installing](#install-and-update):
+
+1. `/project:init <slug> <title>`, for example `/project:init billing-rewrite Billing rewrite`.
+   The session becomes the lead, seeds the ledger from what you point it at, and proposes a plan.
+2. Set the lead's effort to low. Planning-heavy turns go to the `project-planner` agent.
+3. Tell the lead what to build, or run `/project:delegate <slug> <what the child builds>`. The lead
+   proposes a child session as a chip; check its model and permission mode there, then start it.
+4. Answer what the lead posts: decisions to make, reviews, merges, steps for you. Children report
+   to the lead, and the lead stays quiet about progress, which the band and `/project:ledger` pane show.
+5. `/project:ask <question>` asks about the project in a turn that changes nothing, and
+   `/project:status` writes a status report.
+
+Always type the `project:` prefix: a bare `/init`, `/status` or `/doctor` runs Claude Code's own
+command, and a bare `/ask` may run another plugin's skill.
+
 ## License and support
 
 MIT licensed; see [LICENSE](LICENSE). Copyright CO:CREATE (Gesso Labs, Inc.). Written and
@@ -24,6 +41,8 @@ Report problems as issues on this repository.
 ## Requirements
 
 - **The Claude desktop app.** Leads delegate through its sessions; the CLI alone is not supported.
+- **Not zero data retention (ZDR) compatible.** It is not supported for organizations with zero
+  data retention.
 - **`jq`.** Decisions are stored as JSON, so `decide` fails without it, and every hook silently
   does nothing (no guard, no re-injection).
 - **Optional: the plugin's mods enabled.** They were built and tested against Claude Code 2.1.332; the 2.3 surfaces (the cell beside the prompt, mode labels, right-click rows, notifications) may be missing from older builds. See [Mods](#mods).
@@ -351,6 +370,10 @@ bash plugins/project/hooks/tests/relay.test.sh
 ```
 
 ## Changelog
+
+- **2.4.3** — A quick start at the top of the README, a note to type the `project:` prefix,
+  since bare `/init`, `/status` and `/doctor` are Claude Code's own commands, and a note that the
+  plugin is not zero data retention compatible.
 
 - **2.4.2** — Documentation matches the code: the hooks' description of the usage log (it keeps
   excerpts for the cases worth tuning on), which options reach `config` (not `childAlerts`), the
