@@ -1,0 +1,27 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "project-lead",
+  "description": "Long-lived lead sessions that coordinate child sessions on your machine: a ledger in ~/.claude/ledgers/ holds the project's requirements, gotchas and state, injected into the lead on every start and compaction, with decisions kept in the decisions plugin's log.",
+  "license": "MIT",
+  "author": {
+    "name": "gtibrett (CO:CREATE)",
+    "url": "https://github.com/gtibrett"
+  },
+  "keywords": [
+    "project",
+    "lead",
+    "coordination"
+  ],
+  "dependencies": [
+    "decisions"
+  ],
+  "userConfig": {
+    "childAlerts": {
+      "type": "boolean",
+      "title": "Child alerts",
+      "description": "Raise a native notification in the primary lead when a child turns blocked (waiting on you) or done. A click on it opens the lead session.",
+      "default": true
+    }
+  },
+  "types": "./types/index.d.ts"
+}

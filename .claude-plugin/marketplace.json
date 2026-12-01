@@ -21,9 +21,9 @@
       "description": "A decision log for long-running work: record settled decisions with their why and who is accountable, ratify calls Claude made, publish the log to disk or a docs tool, and ask read-only questions about it."
     },
     {
-      "name": "project",
-      "source": "./plugins/project",
-      "description": "Long-lived lead sessions for a project: a ledger on disk in ~/.claude/ledgers/ is the project's shared memory of requirements, decisions, gotchas and state, injected into the lead on every start and compaction."
+      "name": "project-lead",
+      "source": "./plugins/project-lead",
+      "description": "Long-lived lead sessions that coordinate child sessions on your machine: a ledger in ~/.claude/ledgers/ holds the project's requirements, gotchas and state, injected into the lead on every start and compaction, with decisions kept in the decisions plugin's log."
     }
   ]
 }
