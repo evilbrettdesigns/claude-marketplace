@@ -17,7 +17,11 @@ it. Its hooks and CLI use only `bash`, standard Unix tools and `jq`.
 **With Claude Projects.** Projects runs this kind of work in the cloud: a coordinator, threads,
 project memory and PR watching. This plugin is for the work Projects does not cover: lead and
 child sessions on your machine, in your checkout, with your local tools. It supplements Projects
-and does not replace it.
+and does not replace it, so inside a project it turns itself off: its hooks and mods do nothing,
+and `init`, `own`, `delegate` and `child` say why and stop. It detects a project session by
+`CLAUDE_CODE_PROJECTS_SESSION=1`, which Claude Code sets in project threads but does not document
+(seen in cloud threads; a "Work locally" thread is unverified). `PROJECT_LEAD_IN_PROJECTS=1` keeps
+the plugin on in a project, and `=0` turns it off everywhere.
 
 ## Quick start
 
@@ -294,6 +298,7 @@ These environment variables tune the hooks; none is required:
 | `PROJECT_LEDGER_SHARE_PCT` | `40` | Share of that cap for `LEDGER.md` |
 | `PROJECT_LEDGER_MEMORY_PCT` | `25` | Share for `MEMORY.md`, requirements and gotchas |
 | `PROJECT_LEDGER_RULES_MAX` | `4000` | Characters of standing rules injected into a lead |
+| `PROJECT_LEAD_IN_PROJECTS` | unset | `1` keeps the plugin on inside a Claude Project; `0` turns it off everywhere |
 | `DECISIONS_ROOT` | `~/.claude/decisions` | Where the decisions plugin keeps its logs; set it the same for both plugins |
 
 ## Agents
