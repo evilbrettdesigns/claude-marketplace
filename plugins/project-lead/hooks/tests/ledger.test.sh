@@ -52,6 +52,7 @@ check "leave keeps marker while a lead remains" [ -f "$g" ]
 L leave >/dev/null
 check "leave of last lead removes marker" [ ! -f "$g" ]
 check "with no lead left, the log takes records from anyone" [ ! -f "$ddir/writers" ]
+check "leave unbinds the lead from the decision log" bash -c "! grep -qx '$lead' '$ddir/sessions'"
 L own demo lead >/dev/null
 check "an observer may not record" bash -c "! CLAUDE_CODE_SESSION_ID=dddd bash '$cli' decisions record demo --by Robin 'X.' 'Observers read only.' 2>/dev/null"
 CLAUDE_CODE_SESSION_ID=dddd bash "$cli" leave >/dev/null
@@ -104,8 +105,16 @@ check "migration keeps the old files aside" [ -f "$old/.pre-split.decisions.json
 check "migration makes the leads writers" grep -qx oooo1111 "$DECISIONS_ROOT/old/writers"
 check "migration takes the ledger's title" [ "$(cat "$DECISIONS_ROOT/old/title")" = "Old one" ]
 printf '%s\n' '{"id":"D1","date":"2026-01-01","kind":"","decision":"Other.","why":"x.","accountable":"Robin","supersedes":""}' >"$old/decisions.jsonl"
-CLAUDE_CODE_SESSION_ID=oooo1111 bash "$cli" context old >/dev/null 2>&1
+ctx=$(CLAUDE_CODE_SESSION_ID=oooo1111 bash "$cli" context old 2>/dev/null)
 check "migration never merges into a log that has decisions" [ -f "$old/decisions.jsonl" ] && check "the log is untouched" bash -c "! grep -q Other '$DECISIONS_ROOT/old/decisions.jsonl'"
+check "a refused migration warns the lead" has "$ctx" "were not moved"
+check "and says the log is not the complete record" has "$ctx" "not the complete record"
+empty="$root/empty"; mkdir -p "$empty"; printf '# Ledger: Empty\n' >"$empty/LEDGER.md"
+printf '%s\temptylocal\tlead\te\t-\n' eeee1111 >"$empty/leads"; : >"$empty/decisions.jsonl"
+ctx=$(CLAUDE_CODE_SESSION_ID=eeee1111 bash "$cli" context empty 2>/dev/null)
+check "an empty 2.x log still migrates" bash -c "[ -d '$DECISIONS_ROOT/empty' ] && [ -f '$empty/.pre-split.decisions.jsonl' ]"
+check "and its leads become writers" grep -qx eeee1111 "$DECISIONS_ROOT/empty/writers"
+check "a clean migration gives no warning" lacks "$ctx" "were not moved"
 
 # --- memory ---
 check "init seeds the typed memory files" bash -c "[ -f '$dir/memory/requirements.md' ] && [ -f '$dir/memory/gotchas.md' ] && [ -f '$dir/memory/reference.md' ]"

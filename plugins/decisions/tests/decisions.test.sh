@@ -33,6 +33,10 @@ check "another session is unbound" [ -z "$(CLAUDE_CODE_SESSION_ID=$other bash "$
 rej "a bad slug" init ../x
 rej "use of a missing log" use nope
 check "use binds another session by id" bash -c "bash '$cli' use demo cccc1111 >/dev/null && grep -qx cccc1111 '$root/demo/sessions'"
+mkdir -p "$root/other"; : >"$root/other/decisions.jsonl"; echo cccc1111 >"$root/other/sessions"
+check "use moves a session off its old log" bash -c "bash '$cli' use demo cccc1111 >/dev/null && ! grep -qx cccc1111 '$root/other/sessions'"
+check "unbind drops a session" bash -c "bash '$cli' unbind demo cccc1111 >/dev/null && ! grep -qx cccc1111 '$root/demo/sessions'"
+rm -rf "$root/other"
 check "logs lists slug and title" [ "$(C logs)" = "demo"$'\t'"Demo work" ]
 
 # --- record ---
