@@ -7,6 +7,15 @@
 
 ledger_root() { printf '%s' "${PROJECT_LEDGER_ROOT:-$HOME/.claude/ledgers}"; }
 
+# True inside a Claude Project, whose coordinator, threads and project memory already do what this plugin does.
+# Claude Code marks a project session with CLAUDE_CODE_PROJECTS_SESSION=1. It is not documented, so
+# PROJECT_LEAD_IN_PROJECTS=1 keeps the plugin on regardless, and =0 turns it off anywhere.
+ledger_deferred() {
+  case "${PROJECT_LEAD_IN_PROJECTS:-}" in 1) return 1 ;; 0) return 0 ;; esac
+  [ "${CLAUDE_CODE_PROJECTS_SESSION:-}" = 1 ]
+}
+LEDGER_DEFERRED_MSG="This session runs inside a Claude Project. The project's coordinator, threads and project memory coordinate the work there, so project-lead stays off; use the project's own tools. (PROJECT_LEAD_IN_PROJECTS=1 overrides.)"
+
 # Slugs become path segments under the root, so only kebab-case names are accepted.
 ledger_valid_slug() { [[ "${1:-}" =~ ^[a-z0-9][a-z0-9-]{1,48}$ ]]; }
 
@@ -385,6 +394,8 @@ ledger_cli() {
   sid="${CLAUDE_CODE_SESSION_ID:-}"
   host="${CLAUDE_CODE_HOST_SESSION_ID:-}"
   shift || true
+  # Commands that make a session lead or delegate are refused in a project; reads and leave still work.
+  case "$cmd" in init | own | delegate | child) ledger_deferred && { echo "$LEDGER_DEFERRED_MSG" >&2; return 4; } ;; esac
   case "$cmd" in
     init)
       slug="${1:-}"; shift || true

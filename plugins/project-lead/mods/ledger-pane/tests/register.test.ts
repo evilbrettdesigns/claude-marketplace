@@ -5,7 +5,14 @@ const presentation = { isFullscreen: true, columns: 160 } as never
 const runOf = (command: string) => ({ command, args: '', origin: { kind: 'composer' }, presentation }) as never
 
 describe('ledger pane command', () => {
+  test('/project-lead:status inside a Claude Project says the plugin is off there', async ($, on) => {
+    mock.env(on, { HOME: '/home/x', CLAUDE_CODE_PROJECTS_SESSION: '1' })
+    on('command.run', () => ({ text: 'not handled by project-lead' }))
+    expect((await $.command.run(runOf('project-lead:status'))).text).toContain('inside a Claude Project')
+  })
+
   test('/project-lead:status without a bound ledger says so', async ($, on) => {
+    mock.env(on, { HOME: '/home/x' })
     on('command.run', () => ({ text: 'not handled by project-lead' }))
     expect((await $.command.run(runOf('project-lead:status'))).text).toContain('not bound to a ledger')
   })

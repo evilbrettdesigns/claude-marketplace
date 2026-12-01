@@ -7,6 +7,8 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/ledger.sh"
+# Inside a Claude Project the coordinator and its threads do this job.
+ledger_deferred && exit 0
 
 input=$(cat)
 # Every hook needs jq; say so once, at start, instead of failing silently. Plain JSON, since jq is what is missing.

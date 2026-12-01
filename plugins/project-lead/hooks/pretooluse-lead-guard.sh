@@ -9,6 +9,8 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/ledger.sh"
+# Inside a Claude Project the coordinator and its threads do this job.
+ledger_deferred && exit 0
 . "$here/relay-policy.sh"
 
 DELEGATE_MSG="This session is a project lead, and leads coordinate rather than build. Delegate this to a child session (start_session with a brief) and let the child edit, commit and open the PR. Writes stay allowed in the ledger root, .claude/plans/, the session scratchpad and the memory directory. \`ledger.sh leave\` turns this guard off."

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Engine, Register } from 'claude-code'
 
-import { CHALLENGE, RATIFY, boundSlug, challengePrompt, mayWrite, notePrompt, ratifyView, readAnswer, reviewQuestion, unratifiedLabel } from './model'
+import { CHALLENGE, RATIFY, boundSlug, challengePrompt, mayWrite, memoryPrompt, notePrompt, ratifyView, readAnswer, reviewQuestion, unratifiedLabel } from './model'
 import type { Decision, RatifyView } from '../../types'
 
 const view = atom({ plugin: 'decisions', key: 'ratifyView' } as const, null as RatifyView | null, { shape: 'ratify-1' })
@@ -33,8 +33,22 @@ export const register: Register = on => {
   })
 }
 
+// The same rule as decisions_root in bin/decisions.sh. Whether the shared files are writable decides the
+// project log, so inside a project the CLI itself answers (`mode`) rather than a second copy of its checks.
 async function root($: Engine): Promise<string> {
-  return (await $.env.get('DECISIONS_ROOT')) || `${await $.env.get('HOME')}/.claude/decisions`
+  const custom = await $.env.get('DECISIONS_ROOT')
+  if (custom) return custom
+  if (await inProject($)) return `${(await $.env.get('DECISIONS_PROJECT_FILES')) || '/mnt/project-files'}/decisions`
+
+  return `${await $.env.get('HOME')}/.claude/decisions`
+}
+
+async function inProject($: Engine): Promise<boolean> {
+  if ((await $.env.get('CLAUDE_CODE_PROJECTS_SESSION')) !== '1' || (await $.env.get('DECISIONS_IN_PROJECTS')) === '0') return false
+  const env = await $.process.hookEnv()
+  const out = await $.process.run(['bash', `${env.CLAUDE_PLUGIN_ROOT}/bin/decisions.sh`, 'mode'], { env }).catch(() => undefined)
+
+  return out?.exitCode === 0 && out.stdout.trim() === 'project'
 }
 
 export async function refresh($: Engine): Promise<void> {
@@ -55,16 +69,26 @@ export async function refresh($: Engine): Promise<void> {
 }
 
 // Runs `decisions.sh ratify` as this session, by the name git knows the person by, and toasts the outcome.
-async function ratifyOne($: Engine, slug: string, d: Decision): Promise<void> {
+async function ratifyOne($: Engine, slug: string, d: Decision): Promise<boolean> {
   const env = await $.process.hookEnv()
   const cli = `${env.CLAUDE_PLUGIN_ROOT}/bin/decisions.sh`
   const who = (await $.process.run(['git', 'config', 'user.name']).catch(() => undefined))?.stdout.trim() || 'user'
   const out = await $.process.run(['bash', cli, 'ratify', slug, d.id, '--by', who], { env }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
   $.ui.toast(out.exitCode === 0 ? `Ratified ${d.id} by ${who}.` : `Could not ratify ${d.id}: ${out.stderr.trim() || out.stdout.trim()}`)
+
+  return out.exitCode === 0
+}
+
+// Inside a project, threads see the decisions through the coordinator's decisions.md memory file, so a
+// ratification from the row asks Claude to rewrite it, as /decisions:ratify does.
+async function afterRatify($: Engine, ids: string[]): Promise<void> {
+  if (ids.length > 0 && (await inProject($))) await $.prompt.submit({ text: memoryPrompt(ids) })
 }
 
 async function ratifyAll($: Engine, v: RatifyView): Promise<void> {
-  for (const d of v.unratified) await ratifyOne($, v.slug, d)
+  const done: string[] = []
+  for (const d of v.unratified) if (await ratifyOne($, v.slug, d)) done.push(d.id)
+  await afterRatify($, done)
   await refresh($)
 }
 
@@ -76,6 +100,7 @@ let reviewing = false
 async function review($: Engine, v: RatifyView): Promise<void> {
   if (reviewing) return
   reviewing = true
+  const done: string[] = []
   try {
     for (const [i, d] of v.unratified.entries()) {
       let answer: string | undefined
@@ -85,18 +110,19 @@ async function review($: Engine, v: RatifyView): Promise<void> {
         answer = undefined
       }
       const a = readAnswer(answer)
-      if (a.kind === 'ratify') await ratifyOne($, v.slug, d)
-      if (a.kind === 'challenge') {
-        await $.prompt.submit({ text: challengePrompt(d) })
-        break
-      }
-      if (a.kind === 'note') {
-        await $.prompt.submit({ text: notePrompt(d, a.text) })
+      if (a.kind === 'ratify' && (await ratifyOne($, v.slug, d))) done.push(d.id)
+      if (a.kind === 'challenge' || a.kind === 'note') {
+        // One turn for Claude: the call to take up, plus the memory refresh for any ratified before it.
+        const text = a.kind === 'challenge' ? challengePrompt(d) : notePrompt(d, a.text)
+        const memory = done.length > 0 && (await inProject($)) ? `\n\n${memoryPrompt(done)}` : ''
+        done.length = 0
+        await $.prompt.submit({ text: text + memory })
         break
       }
     }
   } finally {
     reviewing = false
+    await afterRatify($, done).catch(() => undefined)
     await refresh($)
   }
 }

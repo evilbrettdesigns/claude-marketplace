@@ -80,6 +80,11 @@ export function challengePrompt(d: Decision): string {
   ].join('\n')
 }
 
+// Inside a Claude Project the coordinator's decisions.md memory file is how threads see the log.
+export function memoryPrompt(ids: string[]): string {
+  return `I ratified ${ids.join(', ')} from the ratify row. Rewrite the decisions.md project memory file from \`decisions.sh list\` so threads see ${ids.length === 1 ? 'it' : 'them'} as ratified.`
+}
+
 export function notePrompt(d: Decision, note: string): string {
   return [
     `About ${d.id}, your unratified call: "${oneLine(d.decision)}"`,
