@@ -41,6 +41,8 @@ Report problems as issues on this repository.
 ## Requirements
 
 - **The Claude desktop app.** Leads delegate through its sessions; the CLI alone is not supported.
+- **Not zero data retention (ZDR) compatible.** It relies on desktop app session features that
+  are unavailable to organizations with zero data retention.
 - **`jq`.** Decisions are stored as JSON, so `decide` fails without it, and every hook silently
   does nothing (no guard, no re-injection).
 - **Optional: the plugin's mods enabled.** They were built and tested against Claude Code 2.1.332; the 2.3 surfaces (the cell beside the prompt, mode labels, right-click rows, notifications) may be missing from older builds. See [Mods](#mods).
@@ -369,8 +371,9 @@ bash plugins/project/hooks/tests/relay.test.sh
 
 ## Changelog
 
-- **2.4.3** — A quick start at the top of the README, and a note to type the `project:` prefix,
-  since bare `/init`, `/status` and `/doctor` are Claude Code's own commands.
+- **2.4.3** — A quick start at the top of the README, a note to type the `project:` prefix,
+  since bare `/init`, `/status` and `/doctor` are Claude Code's own commands, and a note that the
+  plugin is not zero data retention compatible.
 
 - **2.4.2** — Documentation matches the code: the hooks' description of the usage log (it keeps
   excerpts for the cases worth tuning on), which options reach `config` (not `childAlerts`), the
