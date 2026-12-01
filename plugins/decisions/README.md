@@ -148,3 +148,12 @@ bash plugins/decisions/tests/decisions.test.sh
 bash plugins/decisions/tests/ask.test.sh
 claude plugin test plugins/decisions   # the ratify mod
 ```
+
+## Changelog
+
+`plugin.json` has no `version`, so updates follow the commit SHA. Entries are headed by the date
+they merged.
+
+- **2026-12-01** — First release, split from the `project` plugin: `init`, `record`, `ratify`,
+  `publish` and `ask`, the ratify row, the publisher with a Notion adapter, the `writers` file for a
+  coordinating plugin, and a project home for the log inside a Claude Project.

@@ -321,6 +321,22 @@ The shell tests use the decisions plugin's CLI from `plugins/decisions`.
 
 ## Changelog
 
+Versions stop here: `plugin.json` has no `version`, so updates follow the commit SHA. Entries are
+headed by the date they merged.
+
+- **2026-12-01** — `project` becomes `project-lead`, split from a new `decisions` plugin.
+  - Decisions (record, ratify, publish, the read-only ask turn and the ratify row) moved to
+    `decisions`, which this plugin depends on. A lead is bound to the decision log of its ledger's
+    slug and is its only writer. A 2.x ledger's decisions move there on the first lead start.
+  - `/project-lead:own` replaces `join`; `/project-lead:status` opens the pane, replacing both the
+    old status report and `/project:ledger`. `STATUS.md` is gone.
+  - Removed: `doctor` (a session start now warns when `jq` is missing), the send probe,
+    `consultChannels` (the lead comments on the subject unless you name another place), and the
+    publish options.
+  - Inside a Claude Project the plugin turns itself off, since the project's coordinator and
+    threads do this job.
+  - The ledger pane reads decisions from the decision log and links its `DECISIONS.md`.
+
 - **2.4.3** — A quick start at the top of the README, a note to type the `project:` prefix,
   since bare `/init`, `/status` and `/doctor` are Claude Code's own commands, and a note that the
   plugin is not zero data retention compatible.
