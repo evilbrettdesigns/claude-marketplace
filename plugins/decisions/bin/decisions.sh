@@ -32,9 +32,20 @@ decisions_slug_for_session() {
   return 1
 }
 
+# A session is bound to one log at a time, its default: binding it to one unbinds it from the rest, so
+# `which`, record and the ratify row never pick a log it has moved on from.
 decisions_bind() { # <dir> <session id>
   [ -n "$2" ] || return 0
+  local f
+  for f in "$(decisions_root)"/*/sessions; do
+    [ -f "$f" ] && [ "$(dirname "$f")" != "$1" ] && decisions_unbind "$(dirname "$f")" "$2"
+  done
   grep -qxsF "$2" "$1/sessions" || printf '%s\n' "$2" >>"$1/sessions"
+}
+
+decisions_unbind() { # <dir> <session id>
+  [ -n "$2" ] && grep -qxsF "$2" "$1/sessions" || return 0
+  grep -vxF "$2" "$1/sessions" >"$1/sessions.tmp"; mv "$1/sessions.tmp" "$1/sessions"
 }
 
 # A log with a `writers` file accepts records, ratifications and publish marks only from the sessions listed in
@@ -196,7 +207,8 @@ decisions_record() {
     >>"$dir/decisions.jsonl"
   decisions_render "$dir"
   decisions_unlock "$dir/.lock"
-  decisions_bind "$dir" "${CLAUDE_CODE_SESSION_ID:-}"
+  # Recording into a named log binds a session that has no log yet; it never moves an existing binding.
+  decisions_slug_for_session "${CLAUDE_CODE_SESSION_ID:-}" >/dev/null || decisions_bind "$dir" "${CLAUDE_CODE_SESSION_ID:-}"
   decisions_publish_hint "$slug"
   echo "$id"
 }
@@ -344,6 +356,14 @@ decisions_cli() {
       decisions_bind "$root/$slug" "$who"
       echo "bound to $slug"
       ;;
+    unbind)
+      # `unbind <slug> [session id]`: a coordinating plugin drops a session that left.
+      slug="${1:-}"; local who="${2:-$sid}"
+      decisions_valid_slug "$slug" && [ -d "$root/$slug" ] && [[ "$who" =~ ^[A-Za-z0-9_-]+$ ]] ||
+        { echo "usage: decisions.sh unbind <existing slug> [session id]" >&2; return 2; }
+      decisions_unbind "$root/$slug" "$who"
+      echo "unbound from $slug"
+      ;;
     render)
       # Re-renders DECISIONS.md, for a log whose decisions.jsonl was written by something else (a migration).
       slug=$(decisions_resolve "${1:-}") || return 1
@@ -390,7 +410,7 @@ decisions_cli() {
       for dir in "$root"/*/; do [ -f "${dir}decisions.jsonl" ] && printf '%s\t%s\n' "$(basename "$dir")" "$(decisions_title "${dir%/}")"; done
       ;;
     *)
-      echo "usage: decisions.sh init|use|which|record|ratify|list|publish|context|path|config|logs|writer|render" >&2
+      echo "usage: decisions.sh init|use|unbind|which|record|ratify|list|publish|context|path|config|logs|writer|render" >&2
       return 2
       ;;
   esac

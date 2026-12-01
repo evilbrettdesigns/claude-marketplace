@@ -101,8 +101,10 @@ Each log is a directory under `~/.claude/decisions/<slug>/`:
 `~/.claude/decisions/config` holds the plugin's options and `~/.claude/decisions/cli` the CLI's
 path, both rewritten at every session start for skills and other plugins to read.
 
-The CLI is `bin/decisions.sh`: `init`, `use`, `which`, `record`, `ratify`, `list`, `publish`,
+The CLI is `bin/decisions.sh`: `init`, `use`, `unbind`, `which`, `record`, `ratify`, `list`, `publish`,
 `context`, `path`, `config`, `logs`, `writer` and `render`. Run it with no arguments for usage.
+A session is bound to one log at a time: `init` and `use` move it, and `record` into a named log
+binds it only when it has none.
 
 ## Publishing
 
