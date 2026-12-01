@@ -41,8 +41,8 @@ Report problems as issues on this repository.
 ## Requirements
 
 - **The Claude desktop app.** Leads delegate through its sessions; the CLI alone is not supported.
-- **Not zero data retention (ZDR) compatible.** It relies on desktop app session features that
-  are unavailable to organizations with zero data retention.
+- **Not zero data retention (ZDR) compatible.** It is not supported for organizations with zero
+  data retention.
 - **`jq`.** Decisions are stored as JSON, so `decide` fails without it, and every hook silently
   does nothing (no guard, no re-injection).
 - **Optional: the plugin's mods enabled.** They were built and tested against Claude Code 2.1.332; the 2.3 surfaces (the cell beside the prompt, mode labels, right-click rows, notifications) may be missing from older builds. See [Mods](#mods).
