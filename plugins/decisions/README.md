@@ -48,6 +48,9 @@ the log belongs to the project instead of one machine. The plugin keeps its logs
 shared files (`/mnt/project-files/decisions/`), which every thread sees, and only the project's
 coordinator records: a thread sends its decision to the coordinator, which records it and keeps a
 project memory file, `decisions.md`, with the current decisions, so every thread starts with them.
+Ratifying a call, with `/decisions:ratify` or the ratify row, ends with the coordinator rewriting
+that file too; the row asks Claude to do it in one turn. The project log needs a writable shared
+files folder: when it is read-only, the CLI and the row both keep using the home log.
 `decisions.sh mode` prints `project` or `local`.
 
 Claude Code marks a project session with `CLAUDE_CODE_PROJECTS_SESSION=1`, which is not documented
@@ -116,8 +119,10 @@ Each log is a directory under `~/.claude/decisions/<slug>/`:
 `~/.claude/decisions/config` holds the plugin's options and `~/.claude/decisions/cli` the CLI's
 path, both rewritten at every session start for skills and other plugins to read.
 
-The CLI is `bin/decisions.sh`: `init`, `use`, `which`, `mode`, `record`, `ratify`, `list`, `publish`,
+The CLI is `bin/decisions.sh`: `init`, `use`, `unbind`, `which`, `mode`, `record`, `ratify`, `list`, `publish`,
 `context`, `path`, `config`, `logs`, `writer` and `render`. Run it with no arguments for usage.
+A session is bound to one log at a time: `init` and `use` move it, and `record` into a named log
+binds it only when it has none.
 
 ## Publishing
 

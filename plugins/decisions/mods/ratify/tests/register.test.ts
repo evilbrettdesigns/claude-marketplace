@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { boundSlug, mayWrite, ratifyView, readAnswer, reviewQuestion, unratifiedLabel } from '../model'
+import { boundSlug, mayWrite, memoryPrompt, ratifyView, readAnswer, reviewQuestion, unratifiedLabel } from '../model'
 
 const SID = 'sid-1'
 const ROOT = '/decisions'
@@ -32,6 +32,12 @@ describe('ratify model', () => {
     expect(unratifiedLabel(2)).toBe('2 unratified')
   })
 
+  test('the memory prompt names the ratified calls and decisions.md', () => {
+    expect(memoryPrompt(['D3'])).toContain('I ratified D3')
+    expect(memoryPrompt(['D3', 'D5'])).toContain('D3, D5')
+    expect(memoryPrompt(['D3'])).toContain('decisions.md')
+  })
+
   test('the bound log and the writers file', () => {
     expect(boundSlug({ a: 'x\n', b: `y\n${SID}\n` }, SID)).toBe('b')
     expect(boundSlug({ a: 'x\n' }, SID)).toBeUndefined()
@@ -46,14 +52,15 @@ describe('ratify row', () => {
   let asked: { question: string; header?: string }[] = []
   let prompts: string[] = []
 
-  async function stage(...[$, on, decisions, answers, extra]: [...Parameters<TestBody>, string, string[], Record<string, string>?]) {
+  async function stage(...[$, on, decisions, answers, extra, project]: [...Parameters<TestBody>, string, string[], Record<string, string>?, { mode: string; root: string }?]) {
     for (const k of Object.keys(files)) delete files[k]
-    Object.assign(files, { [`${ROOT}/demo/sessions`]: `${SID}\n`, [`${ROOT}/demo/decisions.jsonl`]: decisions }, extra ?? {})
+    const root = project?.root ?? ROOT
+    Object.assign(files, { [`${root}/demo/sessions`]: `${SID}\n`, [`${root}/demo/decisions.jsonl`]: decisions }, extra ?? {})
     runs = []
     asked = []
     prompts = []
     mock.clock(on)
-    mock.env(on, { HOME: '/home/x', DECISIONS_ROOT: ROOT })
+    mock.env(on, project ? { HOME: '/home/x', CLAUDE_CODE_PROJECTS_SESSION: '1', DECISIONS_PROJECT_FILES: '/pf' } : { HOME: '/home/x', DECISIONS_ROOT: ROOT })
     on('session.id', () => ({ value: SID }) as never)
     on('fs.list', () => ({ value: [{ name: 'demo', kind: 'dir' }] }) as never)
     on('fs.read', ($, e) => (Object.hasOwn(files, e.path) ? { value: files[e.path] } : { deny: 'ENOENT' }) as never)
@@ -64,7 +71,9 @@ describe('ratify row', () => {
       const argv = (e as { argv: string[] }).argv
       runs.push(argv)
 
-      return { value: { exitCode: 0, stdout: argv[0] === 'git' ? 'Robin\n' : '', stderr: '' } } as never
+      const stdout = argv[0] === 'git' ? 'Robin\n' : argv[2] === 'mode' ? `${project?.mode ?? 'local'}\n` : ''
+
+      return { value: { exitCode: 0, stdout, stderr: '' } } as never
     })
     on('tool.call', { tool: 'AskUserQuestion' }, ($, e) => {
       const q = (e as unknown as { questions: { question: string; header?: string }[] }).questions[0]!
@@ -130,6 +139,39 @@ describe('ratify row', () => {
     await ui.press({ key: 'decisions:review' })
     expect(prompts[0]).toContain('My answer when reviewing it: only for EU')
     expect(asked).toHaveLength(1)
+    await ui.unmount()
+  })
+
+  test('in a project whose shared files the CLI cannot write, the row reads the home log like the CLI', async ($, on) => {
+    const ui = await stage($, on, D('D1'), [], {}, { mode: 'local', root: '/home/x/.claude/decisions' })
+    expect(runs).toContainEqual(['bash', '/plugin/bin/decisions.sh', 'mode'])
+    expect(await ui.find({ type: 'Text', text: '1 unratified' })).toBeTruthy()
+    await ui.unmount()
+  })
+
+  test('in a project, ratifying from the row asks Claude to rewrite decisions.md', async ($, on) => {
+    const ui = await stage($, on, D('D1') + D('D2'), [], {}, { mode: 'project', root: '/pf/decisions' })
+    expect(await ui.find({ type: 'Text', text: '2 unratified' })).toBeTruthy()
+    await ui.press({ key: 'decisions:ratify-all' })
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain('I ratified D1, D2')
+    await ui.unmount()
+  })
+
+  test('in a project, a challenge after a ratify carries the memory refresh in the same turn', async ($, on) => {
+    const ui = await stage($, on, D('D1') + D('D2'), ['Ratify', 'Challenge'], {}, { mode: 'project', root: '/pf/decisions' })
+    await ui.press({ key: 'decisions:review' })
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain('challenge D2')
+    expect(prompts[0]).toContain('I ratified D1')
+    await ui.unmount()
+  })
+
+  test('outside a project, ratifying sends Claude nothing', async ($, on) => {
+    const ui = await stage($, on, D('D1'), [])
+    await ui.press({ key: 'decisions:ratify-all' })
+    expect(prompts).toEqual([])
+    expect(runs.some(r => r[2] === 'mode')).toBe(false)
     await ui.unmount()
   })
 })
