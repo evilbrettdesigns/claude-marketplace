@@ -16,10 +16,13 @@ ask_prompt() {
 ASK_MSG="This is a read-only /decisions:ask turn: answer from the decision log, memory and reads only. Nothing may change in it: no edits, writes or deletes, no sessions, no messages to other sessions and no command that alters state. Answer what you can, then say what would need to change so the user can ask for it in a normal message."
 ASK_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../bin" && pwd)"
 
+ASK_SAFE_ENV='^(CLAUDE_CODE_SESSION_ID|DECISIONS_[A-Z_]+|LANG|LC_[A-Z]+|TZ|NO_COLOR|COLUMNS)='
+
 # Splits one command segment into SEG_W and sets SEG_I to its command word, past redirections,
 # assignments, keywords and wrappers. Globals, because bash 3.2 has no namerefs.
 segment_words() {
   SEG_W=()
+  SEG_ENV=0
   local word
   # xargs does shell quote removal, so a quoted argument stays one word.
   while IFS= read -r word; do SEG_W+=("$word"); done < <(xargs printf '%s\n' <<<"$1" 2>/dev/null)
@@ -28,7 +31,12 @@ segment_words() {
   while [ "$i" -lt "$n" ]; do
     if [[ "${SEG_W[$i]}" =~ ^[0-9]*[\<\>]+$ ]]; then
       i=$((i + 2))
-    elif [[ "${SEG_W[$i]}" =~ ^[0-9]*[\<\>] || "${SEG_W[$i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= || "${SEG_W[$i]}" =~ ^(if|then|else|elif|do|while|until|!|time|nohup|exec)$ ]]; then
+    elif [[ "${SEG_W[$i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+      # BASH_ENV, PATH, GIT_*, PAGER, LD_PRELOAD and the like make a read run other code, so only
+      # variables that cannot are allowed in front of a command.
+      [[ "${SEG_W[$i]}" =~ $ASK_SAFE_ENV ]] || SEG_ENV=1
+      i=$((i + 1))
+    elif [[ "${SEG_W[$i]}" =~ ^[0-9]*[\<\>] || "${SEG_W[$i]}" =~ ^(if|then|else|elif|do|while|until|!|time|nohup|exec)$ ]]; then
       i=$((i + 1))
     elif [[ "${SEG_W[$i]}" =~ ^(env|command|sudo)$ ]]; then
       i=$((i + 1))
@@ -82,6 +90,7 @@ ask_any_arg() { # <regex> <words...>
 # True when one segment's command reads only. Uses SEG_W and SEG_I from segment_words.
 ask_segment_read() {
   local n=${#SEG_W[@]} i=$SEG_I
+  [ "$SEG_ENV" = 0 ] || return 1
   [ "$i" -lt "$n" ] || return 0
   local cmd="${SEG_W[$i]##*/}"
   cmd="${cmd//\\/}"
@@ -93,9 +102,9 @@ ask_segment_read() {
       echo | printf | test | '[' | basename | dirname | realpath | readlink | which | type | column | nl | fold | \
       od | strings | md5sum | shasum | sha256sum | cksum | id | whoami | uname | ls | cd) return 0 ;;
     rg) ! ask_any_arg '^--pre' "$@" ;;
-    sort) ! ask_any_arg '^(-o|--output)' "$@" ;;
-    tree) ! ask_any_arg '^-o' "$@" ;;
-    date) ! ask_any_arg '^(-s|--set)' "$@" ;;
+    sort) ! ask_any_arg '^(-[^-]*o|--o)' "$@" ;; # also -uo clusters and --out abbreviations
+    tree) ! ask_any_arg '^-[^-]*o' "$@" ;;
+    date) ! ask_any_arg '^(-[^-]*s|--s)' "$@" ;;
     uniq) ! ask_any_arg '^[^-]' "$@" ;; # `uniq in out` writes out
     find) ! ask_any_arg '^-(delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)$' "$@" ;;
     git) ask_git_read "$@" ;;
@@ -120,7 +129,7 @@ ask_git_read() {
   done
   [[ "${1:-}" =~ ^(log|show|diff|status|blame|rev-parse|ls-files|ls-tree|grep|shortlog|describe|cat-file)$ ]] || return 1
   shift
-  ! ask_any_arg '^(--output|-O|--open-files-in-pager)' "$@"
+  ! ask_any_arg '^(--ou|--op|-[^-]*O)' "$@" # git takes abbreviated long options
 }
 
 ask_gh_read() {

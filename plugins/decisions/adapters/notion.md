@@ -37,8 +37,8 @@ report that the Notion connector is not enabled.
 
 0. If `decisions.sh publish <slug> --url` fails (no page yet), run **init** first, then continue.
 1. `decisions.sh publish <slug> --pending` prints one tab-separated line per unpublished decision:
-   ID, date, kind, decision, why, Accountable, Consulted, status. If empty, report "nothing
-   pending" and stop.
+   ID, date, kind, decision, why, Accountable, Consulted, status. If empty, skip to step 5: an
+   earlier push may have created a replacement but failed to update the row it superseded.
 2. `notion-fetch` the page to find the Decisions database and its data source.
 3. One `notion-create-pages` call for the pending rows, in the Decisions data source, in D-number
    order. A blank field stays empty; never invent Consulted.
@@ -47,7 +47,7 @@ report that the Notion connector is not enabled.
    status names the superseding D-number). For each, `notion-update-page` its row, setting Status
    to Superseded and "Superseded by", then `decisions.sh publish <slug> --mark-superseded D<n> …`.
    Never delete a row.
-6. Report the count pushed.
+6. Report the counts pushed and updated, or "nothing pending" when both lists were empty.
 
 ## backfill `<slug>`
 
