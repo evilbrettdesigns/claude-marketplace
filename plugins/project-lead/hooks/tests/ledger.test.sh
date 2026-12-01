@@ -14,6 +14,7 @@ lacks() { ! grep -qF -- "$2" <<<"$1"; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+unset CLAUDE_CODE_PROJECTS_SESSION PROJECT_LEAD_IN_PROJECTS
 export HOME="$tmp/home" PROJECT_LEDGER_ROOT="$tmp/ledgers"
 # The decisions plugin, as its SessionStart hook would leave it: project-lead finds the CLI through this file.
 export DECISIONS_ROOT="$tmp/decisions"
@@ -199,6 +200,17 @@ check "rules fill the references path" lacks "$rules" "{refs}"
 check "rules are not injected for a child" [ -z "$(jq -n --arg s "$child" '{session_id: $s}' | bash "$hooks/sessionstart-rules.sh")" ]
 pre=$(jq -n --arg s "$lead" '{session_id: $s}' | bash "$hooks/precompact-ledger.sh")
 check "precompact steers the summary" has "$pre" "Preserve only the live thread"
+
+# --- inside a Claude Project ---
+P() { CLAUDE_CODE_PROJECTS_SESSION=1 "$@"; }
+check "init is refused in a project" bash -c "! CLAUDE_CODE_PROJECTS_SESSION=1 CLAUDE_CODE_SESSION_ID=$lead bash '$cli' init proj P 2>/dev/null"
+check "the refusal says why" bash -c "CLAUDE_CODE_PROJECTS_SESSION=1 bash '$cli' own demo lead 2>&1 | grep -q 'inside a Claude Project'"
+check "reads still work in a project" [ "$(P bash "$cli" path demo)" = "$dir" ]
+check "no injection in a project" [ -z "$(jq -n --arg s "$lead" '{session_id: $s, source: "startup"}' | P bash "$hooks/sessionstart-ledger.sh")" ]
+check "no rules in a project" [ -z "$(jq -n --arg s "$lead" '{session_id: $s, source: "startup"}' | P bash "$hooks/sessionstart-rules.sh")" ]
+check "the guard stays out of a project" [ -z "$(jq -n --arg s "$lead" '{session_id: $s, tool_name: "Bash", tool_input: {command: "git commit -m x"}}' | P bash "$hooks/pretooluse-lead-guard.sh")" ]
+check "PROJECT_LEAD_IN_PROJECTS=1 keeps it on" has "$(jq -n --arg s "$lead" '{session_id: $s, source: "startup"}' | P env PROJECT_LEAD_IN_PROJECTS=1 bash "$hooks/sessionstart-ledger.sh")" "MEMORY.md"
+check "PROJECT_LEAD_IN_PROJECTS=0 turns it off anywhere" bash -c "! PROJECT_LEAD_IN_PROJECTS=0 CLAUDE_CODE_SESSION_ID=$lead bash '$cli' init off X 2>/dev/null"
 
 # --- jq ---
 nojqbin="$tmp/nojq"; mkdir -p "$nojqbin"

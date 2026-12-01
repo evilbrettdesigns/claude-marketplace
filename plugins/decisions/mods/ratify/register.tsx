@@ -33,8 +33,16 @@ export const register: Register = on => {
   })
 }
 
+// The same rule as decisions_root in bin/decisions.sh.
 async function root($: Engine): Promise<string> {
-  return (await $.env.get('DECISIONS_ROOT')) || `${await $.env.get('HOME')}/.claude/decisions`
+  const custom = await $.env.get('DECISIONS_ROOT')
+  if (custom) return custom
+  if ((await $.env.get('CLAUDE_CODE_PROJECTS_SESSION')) === '1' && (await $.env.get('DECISIONS_IN_PROJECTS')) !== '0') {
+    const files = (await $.env.get('DECISIONS_PROJECT_FILES')) || '/mnt/project-files'
+    if (await $.fs.stat(files).then(() => true, () => false)) return `${files}/decisions`
+  }
+
+  return `${await $.env.get('HOME')}/.claude/decisions`
 }
 
 export async function refresh($: Engine): Promise<void> {

@@ -15,6 +15,7 @@ lacks() { [[ "$1" != *"$2"* ]]; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+unset CLAUDE_CODE_PROJECTS_SESSION DECISIONS_IN_PROJECTS DECISIONS_PROJECT_FILES
 export HOME="$tmp/home" DECISIONS_ROOT="$tmp/home/.claude/decisions"
 root="$DECISIONS_ROOT"
 me="aaaaaaaa-1111-2222-3333-444444444444"
@@ -125,5 +126,14 @@ check "an unbound session gets nothing" [ -z "$(start cccccccc-1111-2222-3333-44
 mkdir -p "$root/.ask"; : >"$root/.ask/$me"
 start "$me" startup >/dev/null
 check "a new start clears an ask mark" [ ! -f "$root/.ask/$me" ]
+
+# --- inside a Claude Project ---
+mkdir -p "$tmp/project-files"
+Pj() { env -u DECISIONS_ROOT CLAUDE_CODE_PROJECTS_SESSION=1 DECISIONS_PROJECT_FILES="$tmp/project-files" CLAUDE_CODE_SESSION_ID="$me" bash "$cli" "$@"; }
+check "mode is project in a project" [ "$(Pj mode)" = project ]
+check "a project log lives in the shared files" [ "$(Pj init shared "Shared")" = "$tmp/project-files/decisions/shared" ]
+check "mode is local outside one" [ "$(C mode)" = local ]
+check "DECISIONS_IN_PROJECTS=0 keeps logs at home" [ "$(env -u DECISIONS_ROOT DECISIONS_IN_PROJECTS=0 CLAUDE_CODE_PROJECTS_SESSION=1 DECISIONS_PROJECT_FILES="$tmp/project-files" bash "$cli" mode)" = local ]
+check "no shared files folder means home" [ "$(env -u DECISIONS_ROOT CLAUDE_CODE_PROJECTS_SESSION=1 DECISIONS_PROJECT_FILES="$tmp/nowhere" bash "$cli" mode)" = local ]
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

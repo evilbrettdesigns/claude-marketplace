@@ -6,6 +6,8 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/ledger.sh"
+# Inside a Claude Project the coordinator and its threads do this job.
+ledger_deferred && exit 0
 
 session_id=$(jq -r '.session_id // empty' 2>/dev/null) || exit 0
 slug=$(ledger_slug_for_session "$session_id") || exit 0

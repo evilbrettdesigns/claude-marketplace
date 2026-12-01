@@ -5,9 +5,9 @@ const SID = 'sid-1'
 const ROOT = '/ledgers'
 const BAND = { plugin: 'project-lead', component: 'AbovePrompt', props: { hasSurvey: false } } as const
 
-function stage(on: On, files: Record<string, string>, host: string) {
+function stage(on: On, files: Record<string, string>, host: string, extra: Record<string, string> = {}) {
   const status: (string | undefined)[] = []
-  mock.env(on, { HOME: '/home/x', PROJECT_LEDGER_ROOT: ROOT, CLAUDE_CODE_HOST_SESSION_ID: host })
+  mock.env(on, { HOME: '/home/x', PROJECT_LEDGER_ROOT: ROOT, CLAUDE_CODE_HOST_SESSION_ID: host, ...extra })
   on('session.id', () => ({ value: SID }) as never)
   on('session.start', ($, e) => ({ cwd: (e as { cwd: string }).cwd }) as never)
   on('fs.list', () => ({ value: [{ name: 'demo', kind: 'dir' }] }) as never)
@@ -36,6 +36,14 @@ describe('band', () => {
       await ui.unmount()
     })
   }
+
+  test('inside a Claude Project the band stays off', async ($, on) => {
+    stage(on, { [`${ROOT}/demo/leads`]: `${SID}\tlocal_l\tlead\tdemo\n` }, 'local_l', { CLAUDE_CODE_PROJECTS_SESSION: '1' })
+    await $.session.start({ cwd: '/w' } as never)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+    expect(await ui.find({ type: 'Text', text: 'LEAD' })).toBeFalsy()
+    await ui.unmount()
+  })
 
   test('a sub-lead shows SUB', async ($, on) => {
     stage(on, { [`${ROOT}/demo/leads`]: `boss-sid\tlocal_boss\tlead\tboss\n${SID}\tlocal_l\tlead\tdemo\tboss-sid\n` }, 'local_l')

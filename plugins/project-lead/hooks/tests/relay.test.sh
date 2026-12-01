@@ -13,6 +13,7 @@ fail() { echo "FAIL $*"; fails=$((fails + 1)); }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+unset CLAUDE_CODE_PROJECTS_SESSION PROJECT_LEAD_IN_PROJECTS
 export HOME="$tmp/home" CLAUDE_CONFIG_DIR="$tmp/home/.claude" PROJECT_LEDGER_ROOT="$tmp/home/.claude/ledgers"
 # The decisions plugin, as its SessionStart hook would leave it: project-lead finds the CLI through this file.
 export DECISIONS_ROOT="$tmp/decisions"

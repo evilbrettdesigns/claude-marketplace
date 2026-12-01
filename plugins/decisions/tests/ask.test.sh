@@ -13,6 +13,7 @@ fail() { echo "FAIL $*"; fails=$((fails + 1)); }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+unset CLAUDE_CODE_PROJECTS_SESSION DECISIONS_IN_PROJECTS DECISIONS_PROJECT_FILES
 export HOME="$tmp/home" DECISIONS_ROOT="$tmp/home/.claude/decisions" CLAUDE_PLUGIN_ROOT="$tmp/root"
 mkdir -p "$tmp/repo"
 

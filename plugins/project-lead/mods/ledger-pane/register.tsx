@@ -4,6 +4,7 @@ import type {LedgerPaneUi, LedgerView} from '../../types';
 
 import type {IconName} from './icons';
 import {ICONS, STATE_ICON} from './icons';
+import {deferred} from '../deferred';
 import {age, childLabel, currentDecisions, decisionsTable, DEFAULT_COLLAPSED, fileLink, groupChildren, openQuestions, parseChildRows, parseMemoryIndex, previewText, questionMarkdown, subLeads, unratifiedDecisions, widgetGlance} from './model';
 
 const PANE         = 'ledger';
@@ -19,7 +20,7 @@ const paneUi       = atom({plugin: 'project-lead', key: 'ledgerPaneUi'} as const
 export const register: Register = on => {
 	on('tool.call', {tool: /^(Bash|Write|Edit|MultiEdit)$/}, async ($, e, next) => {
 		const result = await next(e);
-		await refresh($);
+		if (!(await deferred($))) await refresh($);
 		
 		return result;
 	});
@@ -27,6 +28,7 @@ export const register: Register = on => {
 	// `/project-lead:status` toggles the pane here, so the skill never reaches the model.
 	on('command.run', async ($, e, next) => {
 		if (!/^project-lead:status$/.test(e.command)) return next(e);
+		if (await deferred($)) return {text: 'This session runs inside a Claude Project, whose coordinator and threads coordinate the work, so project-lead stays off here.'};
 		await refresh($);
 		const current = await read($, view);
 		if (!current) return {text: 'This session is not bound to a ledger. Run /project-lead:init or /project-lead:own first.'};

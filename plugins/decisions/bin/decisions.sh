@@ -5,7 +5,19 @@
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-decisions_root() { printf '%s' "${DECISIONS_ROOT:-$HOME/.claude/decisions}"; }
+# Inside a Claude Project the log belongs to the project: it lives in the project's shared files, which every
+# thread sees, instead of one machine's home. Claude Code marks a project session with
+# CLAUDE_CODE_PROJECTS_SESSION=1 (not documented); DECISIONS_IN_PROJECTS=0 keeps logs at home regardless.
+decisions_project_files() { printf '%s' "${DECISIONS_PROJECT_FILES:-/mnt/project-files}"; }
+decisions_in_project() {
+  [ "${DECISIONS_IN_PROJECTS:-1}" != 0 ] && [ "${CLAUDE_CODE_PROJECTS_SESSION:-}" = 1 ] &&
+    [ -d "$(decisions_project_files)" ] && [ -w "$(decisions_project_files)" ]
+}
+decisions_root() {
+  if [ -n "${DECISIONS_ROOT:-}" ]; then printf '%s' "$DECISIONS_ROOT"
+  elif decisions_in_project; then printf '%s/decisions' "$(decisions_project_files)"
+  else printf '%s' "$HOME/.claude/decisions"; fi
+}
 
 # Slugs become path segments under the root, so only kebab-case names are accepted.
 decisions_valid_slug() { [[ "${1:-}" =~ ^[a-z0-9][a-z0-9-]{1,48}$ ]]; }
@@ -360,6 +372,7 @@ decisions_cli() {
       esac
       ;;
     which) decisions_slug_for_session "$sid" || true ;;
+    mode) if decisions_in_project && [ -z "${DECISIONS_ROOT:-}" ]; then echo project; else echo local; fi ;;
     record) ( decisions_record "$@" ) ;;
     ratify) ( decisions_ratify "$@" ) ;;
     publish) ( decisions_publish "$@" ) ;;
@@ -390,7 +403,7 @@ decisions_cli() {
       for dir in "$root"/*/; do [ -f "${dir}decisions.jsonl" ] && printf '%s\t%s\n' "$(basename "$dir")" "$(decisions_title "${dir%/}")"; done
       ;;
     *)
-      echo "usage: decisions.sh init|use|which|record|ratify|list|publish|context|path|config|logs|writer|render" >&2
+      echo "usage: decisions.sh init|use|which|mode|record|ratify|list|publish|context|path|config|logs|writer|render" >&2
       return 2
       ;;
   esac
