@@ -31,6 +31,7 @@ check "init binds the session" [ "$(C which)" = demo ]
 check "another session is unbound" [ -z "$(CLAUDE_CODE_SESSION_ID=$other bash "$cli" which)" ]
 rej "a bad slug" init ../x
 rej "use of a missing log" use nope
+check "use binds another session by id" bash -c "bash '$cli' use demo cccc1111 >/dev/null && grep -qx cccc1111 '$root/demo/sessions'"
 check "logs lists slug and title" [ "$(C logs)" = "demo"$'\t'"Demo work" ]
 
 # --- record ---
@@ -108,6 +109,10 @@ check "record hints the publisher for notion" has "$err" "decisions:decisions-pu
 check "the hint names the target" has "$err" '"notion push demo"'
 printf 'publishTarget=disk\n' >"$root/config"
 check "no hint for disk" [ -z "$(C record --by Robin "Disk." "No publisher." 2>&1 >/dev/null)" ]
+
+rm "$dir/DECISIONS.md"
+check "render rewrites DECISIONS.md" [ "$(C render demo)" = "$dir/DECISIONS.md" ]
+check "the rendered file has the rows" grep -q '^| \*\*D1\*\*' "$dir/DECISIONS.md"
 
 # --- SessionStart ---
 start() { jq -n --arg s "$1" --arg src "$2" '{session_id: $s, source: $src, hook_event_name: "SessionStart"}' |

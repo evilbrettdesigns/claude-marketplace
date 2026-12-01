@@ -337,10 +337,17 @@ decisions_cli() {
       echo "$dir"
       ;;
     use)
-      slug="${1:-}"
-      decisions_valid_slug "$slug" && [ -d "$root/$slug" ] || { echo "usage: decisions.sh use <existing slug>" >&2; return 2; }
-      decisions_bind "$root/$slug" "$sid"
+      # A coordinating plugin may bind another session: `use <slug> <session id>`.
+      slug="${1:-}"; local who="${2:-$sid}"
+      decisions_valid_slug "$slug" && [ -d "$root/$slug" ] && [[ -z "$who" || "$who" =~ ^[A-Za-z0-9_-]+$ ]] ||
+        { echo "usage: decisions.sh use <existing slug> [session id]" >&2; return 2; }
+      decisions_bind "$root/$slug" "$who"
       echo "bound to $slug"
+      ;;
+    render)
+      # Re-renders DECISIONS.md, for a log whose decisions.jsonl was written by something else (a migration).
+      slug=$(decisions_resolve "${1:-}") || return 1
+      decisions_render "$root/$slug" && echo "$root/$slug/DECISIONS.md"
       ;;
     writer)
       # Kept by a coordinating plugin: `writer add|remove <slug> <session id>`.
@@ -383,7 +390,7 @@ decisions_cli() {
       for dir in "$root"/*/; do [ -f "${dir}decisions.jsonl" ] && printf '%s\t%s\n' "$(basename "$dir")" "$(decisions_title "${dir%/}")"; done
       ;;
     *)
-      echo "usage: decisions.sh init|use|which|record|ratify|list|publish|context|path|config|logs|writer" >&2
+      echo "usage: decisions.sh init|use|which|record|ratify|list|publish|context|path|config|logs|writer|render" >&2
       return 2
       ;;
   esac
