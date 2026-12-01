@@ -1,0 +1,102 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface as Engine, Register } from 'claude-code'
+
+import { CHALLENGE, RATIFY, boundSlug, challengePrompt, mayWrite, notePrompt, ratifyView, readAnswer, reviewQuestion, unratifiedLabel } from './model'
+import type { Decision, RatifyView } from '../../types'
+
+const view = atom({ plugin: 'decisions', key: 'ratifyView' } as const, null as RatifyView | null, { shape: 'ratify-1' })
+
+// One row above the prompt, only while the session's log has unratified calls: the count and two buttons.
+export const register: Register = on => {
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const current = await read($, view)
+    if (!current || current.unratified.length === 0 || e.props.hasSurvey) return next(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const rest = await next(e)
+
+    return (
+      <Box flexDirection="column" paddingX={1}>
+        <Box justifyContent="space-between" gap={16} alignItems="center">
+          <Box gap={2} alignItems="center" flexShrink={1} minWidth={0}>
+            <Text size="caption" bold dimColor>DECISIONS</Text>
+            <Text size="caption">{current.slug}</Text>
+          </Box>
+          <Box gap={1} alignItems="center" flexShrink={0}>
+            <Text size="caption" dimColor>{unratifiedLabel(current.unratified.length)}</Text>
+            <Button key="decisions:ratify-all" label="✓ All" variant="primary" onPress={() => ratifyAll($, current)} />
+            <Button key="decisions:review" label="Review" onPress={() => review($, current)} />
+          </Box>
+        </Box>
+        {rest}
+      </Box>
+    )
+  })
+}
+
+async function root($: Engine): Promise<string> {
+  return (await $.env.get('DECISIONS_ROOT')) || `${await $.env.get('HOME')}/.claude/decisions`
+}
+
+export async function refresh($: Engine): Promise<void> {
+  const sid = await $.session.id()
+  const dir = await root($)
+  const sessions: Record<string, string> = {}
+  for (const entry of await $.fs.list(dir).catch(() => [])) {
+    if (entry.kind !== 'dir') continue
+    const text = await $.fs.read(`${dir}/${entry.name}/sessions`).catch(() => undefined)
+    if (text !== undefined) sessions[entry.name] = text
+  }
+  const slug = boundSlug(sessions, sid)
+  let next: RatifyView | null = null
+  if (slug && mayWrite(await $.fs.read(`${dir}/${slug}/writers`).catch(() => undefined), sid)) {
+    next = ratifyView(slug, await $.fs.read(`${dir}/${slug}/decisions.jsonl`).catch(() => ''))
+  }
+  await update($, view, () => next)
+}
+
+// Runs `decisions.sh ratify` as this session, by the name git knows the person by, and toasts the outcome.
+async function ratifyOne($: Engine, slug: string, d: Decision): Promise<void> {
+  const env = await $.process.hookEnv()
+  const cli = `${env.CLAUDE_PLUGIN_ROOT}/bin/decisions.sh`
+  const who = (await $.process.run(['git', 'config', 'user.name']).catch(() => undefined))?.stdout.trim() || 'user'
+  const out = await $.process.run(['bash', cli, 'ratify', slug, d.id, '--by', who], { env }).catch(err => ({ exitCode: 1, stdout: '', stderr: String(err) }))
+  $.ui.toast(out.exitCode === 0 ? `Ratified ${d.id} by ${who}.` : `Could not ratify ${d.id}: ${out.stderr.trim() || out.stdout.trim()}`)
+}
+
+async function ratifyAll($: Engine, v: RatifyView): Promise<void> {
+  for (const d of v.unratified) await ratifyOne($, v.slug, d)
+  await refresh($)
+}
+
+let reviewing = false
+
+// Walks the unratified calls one AskUserQuestion at a time. The dialog's own Skip button (no answer, or a
+// dismissed dialog) leaves that call unratified and moves on; nothing reaches Claude for it.
+// Challenge or a typed note hands that call to Claude and ends the review, so the conversation can take it up.
+async function review($: Engine, v: RatifyView): Promise<void> {
+  if (reviewing) return
+  reviewing = true
+  try {
+    for (const [i, d] of v.unratified.entries()) {
+      let answer: string | undefined
+      try {
+        answer = await $.ui.ask(reviewQuestion(d, v.replaced[d.supersedes], i, v.unratified.length), { header: d.id, options: [RATIFY, CHALLENGE] })
+      } catch {
+        answer = undefined
+      }
+      const a = readAnswer(answer)
+      if (a.kind === 'ratify') await ratifyOne($, v.slug, d)
+      if (a.kind === 'challenge') {
+        await $.prompt.submit({ text: challengePrompt(d) })
+        break
+      }
+      if (a.kind === 'note') {
+        await $.prompt.submit({ text: notePrompt(d, a.text) })
+        break
+      }
+    }
+  } finally {
+    reviewing = false
+    await refresh($)
+  }
+}

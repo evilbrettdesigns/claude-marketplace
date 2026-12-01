@@ -1,0 +1,30 @@
+{
+  "$schema": "https://www.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "decisions",
+  "description": "A decision log for long-running work: record settled decisions with their why and who is accountable, ratify calls Claude made, publish the log to disk or a docs tool, and ask read-only questions about it.",
+  "license": "MIT",
+  "author": {
+    "name": "gtibrett (CO:CREATE)",
+    "url": "https://github.com/gtibrett"
+  },
+  "keywords": [
+    "decisions",
+    "adr",
+    "project"
+  ],
+  "userConfig": {
+    "publishTarget": {
+      "type": "string",
+      "title": "Publish target",
+      "description": "Where /decisions:publish sends a log when no target is given: disk writes PUBLISHED.md next to the log; notion, or the name of any other adapter, publishes under publishParent.",
+      "default": "disk"
+    },
+    "publishParent": {
+      "type": "string",
+      "title": "Publish parent",
+      "description": "The page or folder a published log goes under, for example a Notion page URL. Unused for disk.",
+      "default": ""
+    }
+  },
+  "types": "./types/index.d.ts"
+}

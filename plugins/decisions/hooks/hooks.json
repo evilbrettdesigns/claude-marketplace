@@ -1,0 +1,48 @@
+{
+  "description": "decisions: the plugin's options and the CLI's location written to the decision root at every start; the newest current decisions injected into a session bound to a log on startup, resume and compaction; and a /decisions:ask turn held to reads (no edits, writes, sessions or state changes) from its prompt until it stops",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sessionstart.sh\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-mode.sh\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-mode.sh\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse-ask.sh\""
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    "../mods/register.tsx"
+  ]
+}

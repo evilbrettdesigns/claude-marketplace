@@ -16,6 +16,11 @@
       "description": "FontAwesome toolkit for React — live icon search, end-to-end install (Free/Pro Kit/Pro npm), styling, stack/mask/layer compositing, tree-shake subsetting, and best-practice audits via 6 specialized subagents."
     },
     {
+      "name": "decisions",
+      "source": "./plugins/decisions",
+      "description": "A decision log for long-running work: record settled decisions with their why and who is accountable, ratify calls Claude made, publish the log to disk or a docs tool, and ask read-only questions about it."
+    },
+    {
       "name": "project",
       "source": "./plugins/project",
       "description": "Long-lived lead sessions for a project: a ledger on disk in ~/.claude/ledgers/ is the project's shared memory of requirements, decisions, gotchas and state, injected into the lead on every start and compaction."
