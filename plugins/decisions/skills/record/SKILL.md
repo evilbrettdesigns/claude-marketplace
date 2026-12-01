@@ -30,6 +30,7 @@ Arguments: $ARGUMENTS. The CLI is `bash "${CLAUDE_PLUGIN_ROOT}/bin/decisions.sh"
    - Accountable (`--by`): the person who made or agreed to the call, by name (`git config
      user.name` gives the user's), or `lead` when you made it without the user. A `lead` call stays
      unratified until the user ratifies it with `/decisions:ratify` or the ratify row above the prompt.
+     Inside a project, either way of ratifying ends with the coordinator rewriting `decisions.md`.
    - Optional: `--kind product|architecture|process`, `--supersedes D<n>` when it replaces a current
      decision (`decisions.sh list` shows them), and `--consulted "<name> <link>"` for each person
      asked, with a link to where.

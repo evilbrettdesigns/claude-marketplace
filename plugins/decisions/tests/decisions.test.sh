@@ -132,6 +132,9 @@ mkdir -p "$tmp/project-files"
 Pj() { env -u DECISIONS_ROOT CLAUDE_CODE_PROJECTS_SESSION=1 DECISIONS_PROJECT_FILES="$tmp/project-files" CLAUDE_CODE_SESSION_ID="$me" bash "$cli" "$@"; }
 check "mode is project in a project" [ "$(Pj mode)" = project ]
 check "a project log lives in the shared files" [ "$(Pj init shared "Shared")" = "$tmp/project-files/decisions/shared" ]
+pid=$(Pj record --by lead "Keep the shared log." "Every thread sees it.")
+out=$(Pj ratify "$pid" --by Robin)
+check "a project ratify asks for the memory file" has "$out" 'project memory: rewrite decisions.md'
 check "mode is local outside one" [ "$(C mode)" = local ]
 check "DECISIONS_IN_PROJECTS=0 keeps logs at home" [ "$(env -u DECISIONS_ROOT DECISIONS_IN_PROJECTS=0 CLAUDE_CODE_PROJECTS_SESSION=1 DECISIONS_PROJECT_FILES="$tmp/project-files" bash "$cli" mode)" = local ]
 check "no shared files folder means home" [ "$(env -u DECISIONS_ROOT CLAUDE_CODE_PROJECTS_SESSION=1 DECISIONS_PROJECT_FILES="$tmp/nowhere" bash "$cli" mode)" = local ]

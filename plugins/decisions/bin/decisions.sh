@@ -245,6 +245,10 @@ decisions_ratify() {
   decisions_render "$dir"
   decisions_unlock "$dir/.lock"
   echo "ratified $id"
+  # Threads see a project's log through the coordinator's decisions.md memory file, which goes stale here.
+  if decisions_in_project && [ -z "${DECISIONS_ROOT:-}" ]; then
+    echo "project memory: rewrite decisions.md from \`decisions.sh list\` so threads see $id as ratified"
+  fi
 }
 
 # Newest current decisions for a session's context, capped at <max> characters, printed oldest to newest.
