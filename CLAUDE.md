@@ -51,9 +51,11 @@ plugins/<name>/skills|agents|commands|hooks/
 
 ## Changing a plugin
 
-- Bump `version` in `plugins/<name>/.claude-plugin/plugin.json` on every user-visible
-  change, using semver: patch for fixes and wording, minor for new skills, agents or
-  commands, major for removals or behaviour that breaks existing use.
+- Leave `version` out of `plugins/<name>/.claude-plugin/plugin.json`. In a git-hosted
+  marketplace Claude Code then uses the commit SHA, so every merge to `main` reaches users on
+  their next `claude plugin update`, with no bump to forget. A plugin that still sets
+  `version` must bump it on every user-visible change (semver) until it drops the field.
+- Record user-visible changes in the plugin README's Changelog, headed by the merge date.
 - Keep `marketplace.json` in sync: every plugin directory has an entry, the entry's
   `name` matches `plugin.json`, `source` points at the directory, and the descriptions
   say the same thing.
@@ -63,7 +65,8 @@ plugins/<name>/skills|agents|commands|hooks/
   `Bash(curl:*)` rather than `Bash`. Agents that only read must not get write tools.
 - Hooks and scripts run on users' machines. Keep them small, readable and
   dependency-free, and never download and execute code.
-- Release tags are `<plugin>@<version>` (for example `fontawesome@1.1.0`).
+- Release tags are optional: `<plugin>@<version>` for a plugin that sets one (for example
+  `fontawesome@1.1.0`), `<plugin>@<YYYY-MM-DD>` otherwise.
 
 ## Before opening a PR
 
